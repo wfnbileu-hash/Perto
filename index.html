@@ -5214,7 +5214,7 @@ function notificarEventoRealtime(alerta) {
   if (!document.hidden || !("Notification" in window) || Notification.permission !== "granted") return;
   const opcoes = {
     body: alerta.mensagem || "Você tem uma nova atualização no Perto.",
-    icon: "/icon/perto-192.svg",
+    icon: "/icon/perto-192.png",
     tag: `perto-${alerta.tipo || "aviso"}-${alerta.id || Date.now()}`, 
     renotify: true
   };
