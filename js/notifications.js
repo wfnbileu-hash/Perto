@@ -1,4 +1,31 @@
 /* Alertas em tempo real de pedidos e agendamentos do Perto. */
+function agendamentoJaPassou(dados) {
+  const correspondencia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dados?.data || ""));
+  if (!correspondencia) return false;
+
+  const [, anoTexto, mesTexto, diaTexto] = correspondencia;
+  const ano = Number(anoTexto);
+  const mes = Number(mesTexto);
+  const dia = Number(diaTexto);
+  const horario = /^(\d{1,2}):(\d{2})$/.exec(String(dados?.inicio || ""));
+  const hora = horario ? Number(horario[1]) : 23;
+  const minuto = horario ? Number(horario[2]) : 59;
+  const instante = new Date(ano, mes - 1, dia, hora, minuto, horario ? 0 : 59, 999);
+
+  // Datas inválidas não devem bloquear alertas de registros legados.
+  if (
+    instante.getFullYear() !== ano ||
+    instante.getMonth() !== mes - 1 ||
+    instante.getDate() !== dia ||
+    hora > 23 ||
+    minuto > 59
+  ) {
+    return false;
+  }
+
+  return instante.getTime() <= Date.now();
+}
+
 export function watchRealtimeAlerts({ db, firestore, uid, email, onAlert }) {
   if (!db || !firestore || !uid || typeof onAlert !== "function") {
     return () => {};
@@ -51,6 +78,7 @@ export function watchRealtimeAlerts({ db, firestore, uid, email, onAlert }) {
           const chave = `${tipo}:${caminho}:${papel}`;
           const estadoAnterior = estados.get(chave) || "";
           const statusAtual = String(dados.status || "");
+          const agendamentoVigente = tipo !== "agendamento" || !agendamentoJaPassou(dados);
 
           if (mudanca.type === "added") {
             // A primeira leitura apenas registra o estado atual: não alerta itens antigos.
@@ -65,7 +93,7 @@ export function watchRealtimeAlerts({ db, firestore, uid, email, onAlert }) {
                   id: documento.id,
                   duracaoSomMs: 5000
                 });
-              } else if (tipo === "agendamento" && papel !== "cliente") {
+              } else if (tipo === "agendamento" && papel !== "cliente" && agendamentoVigente) {
                 const status = (statusAtual || "pendente").toLowerCase();
                 const aceito = ["confirmado", "aceito", "aprovado"].includes(status);
                 alertarUmaVez(`novo:${tipo}:${caminho}`, {
@@ -90,7 +118,7 @@ export function watchRealtimeAlerts({ db, firestore, uid, email, onAlert }) {
                   mensagem: `Seu pedido #${documento.id.slice(-8)}: ${statusAtual.replace(/_/g, " ")}.`,
                   id: documento.id
                 });
-              } else if (tipo === "agendamento" && papel === "cliente") {
+              } else if (tipo === "agendamento" && papel === "cliente" && agendamentoVigente) {
                 const aceito = ["confirmado", "aceito", "aprovado"].includes(statusAtual.toLowerCase());
                 alertarUmaVez(`status:${chave}:${statusAtual}`, {
                   tipo: "agendamento",
