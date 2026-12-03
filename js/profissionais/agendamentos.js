@@ -98,7 +98,7 @@ export async function montarAgendamentoCliente(container, estabelecimento, bridg
         <textarea id="ppBookAddress" rows="3" maxlength="300" placeholder="Rua, número, bairro, cidade e ponto de referência"></textarea>
         <small>Informe o endereço completo onde o profissional deverá atender.</small>
       </div>
-
+      <p id="ppBookPriceSummary" class="pp-booking-help" aria-live="polite"></p>
       <div id="ppBookTimes" class="pp-booking-times">
         Selecione serviço, profissional e data.
       </div>
@@ -130,18 +130,18 @@ export async function montarAgendamentoCliente(container, estabelecimento, bridg
     if (!aDomicilio) $("ppBookAddress").value = "";
   };
   atualizarCampoEndereco();
-  $("ppBookModality").addEventListener("change", atualizarCampoEndereco);
+  $("ppBookModality").addEventListener("change", () => { atualizarCampoEndereco(); atualizarResumoValores(); });
 
   let servicos = [];
   let equipe = [];
   let horarios = [];
   let requisicaoHorarios = 0;
-
-  const feedback = (mensagem, erro = false) => {
-    $("ppBookFeedback").textContent = mensagem;
-    $("ppBookFeedback").style.color = erro ? "#b91c1c" : "#047857";
-  };
-
+  const taxaDeslocamento = Math.max(0, Number(estabelecimento.taxaDeslocamento) || 0);
+  const dinheiro = valor => `R$ ${Number(valor || 0).toFixed(2).replace(".", ",")}`;
+  function atualizarResumoValores() { const servico = servicos.find(item => item.id === $("ppBookService").value); const domicilio = $("ppBookModality").value === "domicilio"; const taxa = domicilio ? taxaDeslocamento : 0; const partes = []; if (servico) partes.push(`Serviço: ${dinheiro(servico.preco)}`); if (domicilio) partes.push(`Deslocamento: ${dinheiro(taxa)}`); if (servico && domicilio) partes.push(`Total estimado: ${dinheiro(Number(servico.preco || 0) + taxa)}`); $("ppBookPriceSummary").textContent = partes.join(" · "); $("ppBookPriceSummary").hidden = !partes.length; }
+  atualizarResumoValores();
+  $("ppBookService").addEventListener("change", atualizarResumoValores);
+  const feedback = (mensagem, erro = false) => { $("ppBookFeedback").textContent = mensagem; $("ppBookFeedback").style.color = erro ? "#b91c1c" : "#047857"; };
   try {
     const servicosSnap = await getDocs(
       collection(bridge.db, "estabelecimentosProfissionais", estabelecimento.id, "servicos")
@@ -286,9 +286,9 @@ export async function montarAgendamentoCliente(container, estabelecimento, bridg
         enderecoCliente,
         enderecoAtendimento: enderecoCliente,
         endereco: enderecoCliente,
-        clienteNome: nomeUsuario(usuario, bridge.getCurrentUserData?.())
-      });
-      const status = resposta.data?.status === "pendente"
+        clienteNome: nomeUsuario(usuario, bridge.getCurrentUserData?.()),
+        taxaDeslocamento: modalidadeEscolhida === "domicilio" ? taxaDeslocamento : 0
+      }); const status = resposta.data?.status === "pendente"
         ? "Seu pedido foi enviado e aguarda a confirmação do profissional."
         : "Seu horário foi confirmado!";
       feedback(status);
@@ -350,6 +350,12 @@ export async function montarAgendamentoCliente(container, estabelecimento, bridg
           endereco.textContent = `Endereço do atendimento: ${enderecoAtendimento}`;
           card.appendChild(endereco);
         }
+        const taxaDeslocamentoAgendamento = Number(item.taxaDeslocamento || 0);
+        if (taxaDeslocamentoAgendamento > 0) {
+          const deslocamento = document.createElement("p");
+          deslocamento.textContent = `Deslocamento a domicílio: ${dinheiro(taxaDeslocamentoAgendamento)}`;
+          card.appendChild(deslocamento);
+        }
         if (!STATUS_FINAIS.has(item.status) && ["pendente", "confirmado"].includes(item.status)) {
           const cancelar = document.createElement("button");
           cancelar.type = "button";
@@ -376,14 +382,7 @@ export async function montarAgendamentoCliente(container, estabelecimento, bridg
 
         area.appendChild(card);
       });
-    } catch (erro) {
-      console.error("[Perto Profissionais] Erro ao carregar meus agendamentos:", erro);
-      area.textContent = erroAmigavel(erro);
-    }
-  }
-
-  $("ppShowMyBookings").addEventListener("click", carregarMeusAgendamentos);
-}
+    } catch (erro) { console.error("[Perto Profissionais] Erro ao carregar meus agendamentos:", erro); area.textContent = erroAmigavel(erro); } } $("ppShowMyBookings").addEventListener("click", carregarMeusAgendamentos); }
 
 const requisicoesAgendaGestao = new WeakMap();
 

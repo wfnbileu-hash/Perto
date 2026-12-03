@@ -520,7 +520,7 @@ export function initPertoProfissionais(bridge) {
         : estabelecimento.modalidadeAtendimento === "ambos"
           ? "No estabelecimento e a domicílio"
           : "Modalidade não informada";
-
+    const taxaDeslocamento = Math.max(0, Number(estabelecimento.taxaDeslocamento) || 0);
     detalhesEstabelecimento.hidden = false;
 
     detalhesEstabelecimento.innerHTML = `
@@ -544,7 +544,7 @@ export function initPertoProfissionais(bridge) {
         <p>📍 ${endereco}</p>
         <p>${bairro}${bairro && cidade ? " • " : ""}${cidade}</p>
         <p>📞 ${telefone}</p>
-        <p>🏠 ${modalidade}</p>
+        <p>🏠 ${modalidade}</p>${estabelecimento.modalidadeAtendimento !== "local" ? `<p>🚗 Deslocamento a domicílio: R$ ${taxaDeslocamento.toFixed(2).replace(".", ",")}</p>` : ""}
       </div>
 
       <div class="pp-empty-state" style="margin-top:15px;text-align:left">

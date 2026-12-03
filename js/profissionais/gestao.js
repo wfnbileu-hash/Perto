@@ -212,7 +212,17 @@ export function initGestaoProfissionais(bridge) {
             <option value="ambos">No estabelecimento e a domicílio</option>
           </select>
         </label>
-
+        <div id="ppTravelFeeField" style="display:none">
+          <label style="font-size:13px;font-weight:700">
+            Valor do deslocamento a domicílio (R$)
+            <input id="ppTravelFee" type="number" min="0" max="100000" step="0.01" value="0"
+              placeholder="Ex.: 15,00"
+              style="display:block;width:100%;padding:12px;margin-top:6px;border:1px solid #cbd5e1;border-radius:10px">
+          </label>
+          <small style="display:block;margin-top:-6px;color:#64748b;font-weight:400">
+            Esse valor será informado ao cliente quando escolher atendimento a domicílio.
+          </small>
+        </div>
 
 
         <div style="font-size:13px;font-weight:700">
@@ -227,11 +237,7 @@ export function initGestaoProfissionais(bridge) {
             Escolha uma imagem da galeria (até 2 MB).
           </small>
           <div id="ppLogoPreviewBox" style="display:none;margin-top:10px">
-            <img
-              id="ppLogoPreview"
-              alt="Prévia da logo"
-              style="width:76px;height:76px;object-fit:cover;border-radius:12px;border:1px solid #cbd5e1"
-            >
+            <img id="ppLogoPreview" alt="Prévia da logo" style="width:76px;height:76px;object-fit:cover;border-radius:12px;border:1px solid #cbd5e1">
           </div>
         </div>
        </div>
@@ -248,16 +254,10 @@ export function initGestaoProfissionais(bridge) {
           Enviar cadastro
         </button>
       </div>
-
     </form>
-
     <section id="ppInvitesPanel"
       style="margin-top:20px;padding:14px;border:1px solid #fde68a;border-radius:14px;background:#fffbeb">
-
-      <h3 style="font-size:17px;margin-bottom:8px">
-        ✉️ Convites para minha equipe
-      </h3>
-
+      <h3 style="font-size:17px;margin-bottom:8px">✉️ Convites para minha equipe</h3>
       <p style="font-size:13px;color:#64748b;margin-bottom:12px">
         Veja os convites recebidos para trabalhar em estabelecimentos parceiros.
       </p>
@@ -437,7 +437,7 @@ export function initGestaoProfissionais(bridge) {
   document.querySelector("main").appendChild(painel);
 
   const $ = id => painel.querySelector("#" + id);
-
+  const atualizarCampoTaxaDeslocamento = () => { const permiteDomicilio = $("ppModality").value !== "local"; $("ppTravelFeeField").style.display = permiteDomicilio ? "block" : "none"; }; $("ppModality").addEventListener("change", atualizarCampoTaxaDeslocamento); atualizarCampoTaxaDeslocamento();
   let editandoId = null;
   let servicoEditandoId = null;
   let arquivoLogoSelecionado = null;
@@ -740,7 +740,7 @@ export function initGestaoProfissionais(bridge) {
 
   function limparFormulario() {
   $("ppEstablishmentForm").reset();
-  editandoId = null;
+  editandoId = null; atualizarCampoTaxaDeslocamento();
   arquivoLogoSelecionado = null;
   logoUrlAtual = "";
 
@@ -763,7 +763,7 @@ function preencherFormulario(item) {
   $("ppAddress").value = item.endereco || "";
   $("ppPhone").value = item.telefone || "";
   $("ppModality").value = item.modalidadeAtendimento || "local";
-
+  $("ppTravelFee").value = Number(item.taxaDeslocamento || 0).toFixed(2); atualizarCampoTaxaDeslocamento();
   editandoId = item.id;
   arquivoLogoSelecionado = null;
   logoUrlAtual = item.logoURL || "";
@@ -1501,7 +1501,7 @@ function preencherFormulario(item) {
           ? agendamentos.map(item => {
               const status = String(item.status || "pendente");
               const preco = Number(item.preco || 0);
-              const enderecoAtendimento = item.enderecoCliente || item.enderecoAtendimento || item.endereco || "";
+              const taxaDeslocamento = Number(item.taxaDeslocamento || 0); const enderecoAtendimento = item.enderecoCliente || item.enderecoAtendimento || item.endereco || "";
               const modalidade = String(item.modalidadeAtendimento || item.modalidade || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
               const atendimentoDomicilio = modalidade.includes("domicilio") || Boolean(enderecoAtendimento);
               let botoes = "";
@@ -1559,7 +1559,7 @@ function preencherFormulario(item) {
                     <strong>Valor:</strong>
                     R$ ${preco.toFixed(2).replace(".", ",")}
                   </p>
-
+                  ${atendimentoDomicilio && taxaDeslocamento > 0 ? `<p style="margin-top:5px"><strong>Deslocamento:</strong> R$ ${taxaDeslocamento.toFixed(2).replace(".", ",")}</p>` : ""}
                   <p style="margin-top:5px;font-size:13px;color:#64748b">
                     ${atendimentoDomicilio
                       ? "Atendimento a domicílio"
@@ -2078,10 +2078,10 @@ function preencherFormulario(item) {
     }
 
     const modalidadeAtendimento = $("ppModality").value;
-
+    const taxaDeslocamento = modalidadeAtendimento === "local" ? 0 : Number($("ppTravelFee").value);
+    if (!Number.isFinite(taxaDeslocamento) || taxaDeslocamento < 0 || taxaDeslocamento > 100000) return avisar("Informe um valor de deslocamento válido (zero ou maior).");
     const dados = {
-      nome,
-      categoria,
+      nome, categoria,
       descricao: $("ppDescription").value.trim(),
       cidade,
       bairro: $("ppNeighborhood").value.trim(),
@@ -2089,9 +2089,9 @@ function preencherFormulario(item) {
       telefone: $("ppPhone").value.trim(),
       logoURL,
       modalidadeAtendimento,
+      taxaDeslocamento: Math.round(taxaDeslocamento * 100) / 100,
       atualizadoEm: serverTimestamp()
     };
-
     if (editandoId) {
       await updateDoc(
         doc(db, "estabelecimentosProfissionais", editandoId),
