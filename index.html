@@ -3329,8 +3329,8 @@ import {
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 import { watchRealtimeAlerts } from "./js/notifications.js";
 import { escapeHtml as esc, formatMoney as money } from "./js/shared/utils.js";
-import { renderConversations as renderChatConversations } from "./js/chat.js";
-import { createReelsFeed } from "./js/reels.js";
+import { createChatModule } from "./js/chat.js";
+import { createReelsModule } from "./js/reels.js";
 const $ = id => document.getElementById(id);
 // ==================================================
 // CONFIGURAÇÃO DO FIREBASE
@@ -3359,17 +3359,14 @@ const solicitarEntregaMarketplaceFn=httpsCallable(functions, "solicitarEntregaMa
 const calcularFreteMarketplaceFn=httpsCallable(functions, "calcularFreteMarketplace");
 const consultarEntregaMarketplaceFn=httpsCallable(functions, "consultarEntregaMarketplace");
 let storage=null,storageRef=null,uploadBytes=null,getDownloadURL=null;
-let currentUser=null,currentUserData=null,allProducts=[],favorites=new Set(),currentSlide=0,slideTimer=null,selectedImages=[],selectedProfessionalPhoto=null,currentConversationId=null,currentChatUnsub=null,currentChatData=null,currentChatProduct=null,currentOfferProduct=null,editingProductId=null,editingProductImages=[],currentProfessionalActive=true;
+let currentUser=null,currentUserData=null,allProducts=[],favorites=new Set(),currentSlide=0,slideTimer=null,selectedImages=[],selectedProfessionalPhoto=null,editingProductId=null,editingProductImages=[],currentProfessionalActive=true,chatModule=null;
 let homeProductsVisible=20,homeProductsObserver=null;
-let reelsCache=[],reelsProductsCache=[];
 let notificationsUnsub = null;
 let realtimeAlertUnsub = null;
 let somNotificacaoAtivo = false;
 let browserNotificationRegistration = null;
 let notificationsCache = [];
-let chatUnreadUnsub = null;
 let productsUnsub = null;
-let chatMessageUnsubs = {}, chatAlertMessageUnsubs = {};
 try { somNotificacaoAtivo = localStorage.getItem("pertoSomNotificacao") === "true"; } catch (erro) { console.warn("Preferência de som indisponível:", erro); }
 // ================================================
 // PERSONALIZAÇÃO DA VITRINE - PAINEL DO LOJISTA
@@ -5386,147 +5383,7 @@ function watchNotifications(uid) { if (notificationsUnsub) { notificationsUnsub(
   );
 }
 
-function watchUnreadMessages(uid) {
-  if (chatUnreadUnsub) {
-    try { chatUnreadUnsub(); } catch (e) {}
-    chatUnreadUnsub = null;
-  }
-
-  Object.values(chatMessageUnsubs).forEach(unsub => {
-    try { unsub(); } catch (e) {}
-  });
-  chatMessageUnsubs = {};
-
-  const badge = $("chatUnreadBadge");
-  if (!badge) return;
-
-  const contagens = {};
-  const conversasComprador = new Map();
-  const conversasVendedor = new Map();
-  const listenersConversas = [];
-
-  function atualizarContador() {
-    const total = Object.values(contagens).reduce(
-      (soma, quantidade) => soma + quantidade, 0
-    );
-
-    badge.textContent = total > 99 ? "99+" : String(total);
-    badge.classList.toggle("hidden", total === 0);
-  }
-
-  function sincronizarConversas() {
-    const conversas = new Map([
-      ...conversasComprador,
-      ...conversasVendedor,
-    ]);
-
-    const idsAtuais = new Set(conversas.keys());
-
-    Object.keys(chatMessageUnsubs).forEach(id => {
-      if (!idsAtuais.has(id)) {
-        try { chatMessageUnsubs[id](); } catch (e) {}
-        try { chatAlertMessageUnsubs[id]?.(); } catch (e) {}
-        delete chatMessageUnsubs[id];
-        delete chatAlertMessageUnsubs[id];
-        delete contagens[id];
-
-      } }); conversas.forEach((conversa, id) => {
-      if (chatMessageUnsubs[id]) return;
-
-      const mensagensNaoLidas = query(
-        collection(db, "conversas", id, "mensagens"),
-        where("lida", "==", false)
-      );
-
-      let primeiraLeituraMensagens = true;
-      chatMessageUnsubs[id] = onSnapshot(
-        mensagensNaoLidas,
-        resultado => {
-          primeiraLeituraMensagens = false;
-          contagens[id] = resultado.docs.filter(d => d.data().remetenteId !== uid).length;
-          atualizarContador();
-        },
-        erro => console.error("Erro na contagem de mensagens:", erro.code, erro.message)
-      );
- 
-      if (!chatAlertMessageUnsubs[id]) {
-        let primeiraLeituraAlertas = true;
-        const ultimasMensagens = query(
-          collection(db, "conversas", id, "mensagens"),
-          orderBy("criadoEm", "desc"),
-          limit(5)
-        );
-        chatAlertMessageUnsubs[id] = onSnapshot(ultimasMensagens, resultado => {
-          const adicionadas = primeiraLeituraAlertas ? [] : resultado.docChanges().filter(m => m.type === "added");
-          primeiraLeituraAlertas = false;
-          const recebidas = adicionadas.map(m => m.doc).filter(d => d.data().remetenteId !== uid);
-          if (recebidas.length) {
-            const mensagem = recebidas[recebidas.length - 1].data();
-            const nomeRemetente = String(mensagem.remetenteNome || "Alguém").trim();
-            notificarEventoRealtime({
-              tipo: "mensagem",
-              titulo: recebidas.length > 1 ? `💬 ${nomeRemetente} enviou ${recebidas.length} mensagens` : `💬 Mensagem de ${nomeRemetente}`,
-              mensagem: String(mensagem.texto || "Você recebeu uma mensagem.").slice(0, 140),
-              duracaoSomMs: 2000,
-              id: recebidas[recebidas.length - 1].id
-            }); } }, erro => console.warn("Erro ao observar novas mensagens:", id, erro));
-      }
-    });
- 
-    atualizarContador();
-  }
-  function acompanharConsultas(mapa, snapshot) { mapa.clear(); snapshot.docs.forEach(documento => mapa.set(documento.id, { id: documento.id, ...documento.data() }));
-    sincronizarConversas();
-  }
-
-  function registrarConsulta(mapa, consulta, descricao) {
-    const unsub = onSnapshot(
-      consulta,
-      snapshot => acompanharConsultas(mapa, snapshot),
-      erro => console.error(
-        "Erro ao consultar conversas (" + descricao + "):",
-        erro.code,
-        erro.message
-      )
-    );
-
-    listenersConversas.push(unsub);
-  }
-
-  badge.textContent = "0";
-  badge.classList.add("hidden");
-
-  registrarConsulta(
-    conversasComprador,
-    query(
-      collection(db, "conversas"),
-      where("compradorId", "==", uid)
-    ),
-    "compradorId"
-  );
-
-  registrarConsulta(
-    conversasVendedor,
-    query(
-      collection(db, "conversas"),
-      where("vendedorId", "==", uid)
-    ),
-    "vendedorId"
-  );
-
-
-  chatUnreadUnsub = () => {
-    listenersConversas.forEach(unsub => {
-      try { unsub(); } catch (e) {}
-    });
-
-    Object.values(chatMessageUnsubs).forEach(unsub => {
-      try { unsub(); } catch (e) {}
-    });
-
-    Object.values(chatAlertMessageUnsubs).forEach(unsub => { try { unsub(); } catch (e) {} }); chatMessageUnsubs = {}; chatAlertMessageUnsubs = {};
-  };
-}
+function watchUnreadMessages(uid) { if (!chatModule) return; return chatModule.watchUnreadMessages(uid, notificarEventoRealtime); }
 
   async function enterApp(u){
   if(!u)return;
@@ -5570,10 +5427,8 @@ function limparListenersDaSessao(){
   window.__pertoLojas?.pararAtualizacoes?.();
   if(notificationsUnsub){notificationsUnsub();notificationsUnsub=null;}
   if(realtimeAlertUnsub){realtimeAlertUnsub();realtimeAlertUnsub=null;}
-  if(chatUnreadUnsub){chatUnreadUnsub();chatUnreadUnsub=null;}
-  Object.values(chatMessageUnsubs).forEach(unsub=>{try{unsub();}catch(e){console.warn(e);}});
-  chatMessageUnsubs={};
-  if(currentChatUnsub){currentChatUnsub();currentChatUnsub=null;}
+  chatModule?.stopUnreadWatch?.();
+  chatModule?.stopCurrentChat?.();
   notificationsCache=[];
   $("notificationBadge")?.classList.add("hidden");
   $("chatUnreadBadge")?.classList.add("hidden");
@@ -5691,224 +5546,29 @@ function loadProducts() {
     atualizarExibicaoProdutos();
   }, erro => console.error("Erro ao receber atualizações dos anúncios:", erro));
 }
-function millisReel(valor){return valor?.toMillis?.()||new Date(valor||0).getTime()||0}
-// ==================================================
-// REELS DE VENDAS — cada vídeo fica vinculado a um anúncio ativo
-// ==================================================
-function obterYoutubeId(valor){
-  try{
-    const url=new URL(String(valor||"").trim());
-    if(!["http:","https:"].includes(url.protocol))return "";
-    let host=url.hostname.toLowerCase();if(host.startsWith("www."))host=host.slice(4);if(host.startsWith("m."))host=host.slice(2);
-    if(host==="youtu.be")return url.pathname.split("/").filter(Boolean)[0]?.match(/^[A-Za-z0-9_-]{11}$/)?.[0]||"";
-    if(host!=="youtube.com"&&host!=="youtube-nocookie.com")return "";
-    const partes=url.pathname.split("/").filter(Boolean);const id=url.searchParams.get("v")||(["embed","shorts","live"].includes(partes[0])?partes[1]:"")||"";
-    return /^[A-Za-z0-9_-]{11}$/.test(id)?id:"";
-  }catch{return ""}
-}
-const reelsFeedRenderer = createReelsFeed({ escapeHtml: esc, formatMoney: money, getYoutubeId: obterYoutubeId, onReport: denunciarReel, onOpenProduct: abrirProdutoDoReel });
-function renderReels(){
-  reelsFeedRenderer.render(reelsCache);
-}async function denunciarReel(reelId){if(!currentUser)return showAuth("login");const reel=reelsCache.find(item=>item.id===reelId);if(!reel)return toast("Este Reel não está mais disponível.");if(reel.vendedorId===currentUser.uid)return toast("Você não pode denunciar seu próprio Reel.");const motivo=prompt("Por que deseja denunciar este vídeo? Informe o motivo (ex.: conteúdo impróprio, fraude ou direitos autorais):");if(motivo===null)return;if(!motivo.trim())return toast("Descreva o motivo da denúncia.");try{await addDoc(collection(db,"denunciasReels"),{reelId,vendedorId:reel.vendedorId||"",denuncianteId:currentUser.uid,motivo:motivo.trim().slice(0,500),status:"pendente",criadoEm:serverTimestamp()});toast("Denúncia enviada. A equipe do Perto vai analisar.")}catch(erro){console.error("Erro ao denunciar Reel:",erro);toast("Não foi possível enviar a denúncia. Tente novamente.")}}
-
-async function carregarReelsAdmin(){if(!currentUser||currentUser.uid!==ADMIN_UID){toast("Acesso restrito ao administrador.");return}const area=$("adminReelsList");if(!area)return;area.textContent="Carregando Reels e denúncias...";try{const [snapshotReels,snapshotDenuncias]=await Promise.all([getDocs(query(collection(db,"reels"),orderBy("criadoEm","desc"),limit(100))),getDocs(query(collection(db,"denunciasReels"),orderBy("criadoEm","desc"),limit(300)))]);const reels=snapshotReels.docs.map(d=>({id:d.id,...d.data()})),denuncias=snapshotDenuncias.docs.map(d=>({id:d.id,...d.data()})),porReel=new Map();denuncias.forEach(denuncia=>{if(!porReel.has(denuncia.reelId))porReel.set(denuncia.reelId,[]);porReel.get(denuncia.reelId).push(denuncia)});reels.sort((a,b)=>{const aReportado=porReel.has(a.id),bReportado=porReel.has(b.id);if(aReportado!==bReportado)return bReportado-aReportado;return millisReel(b.criadoEm)-millisReel(a.criadoEm)});if(!reels.length){area.textContent="Não há Reels para revisar.";return}area.innerHTML=reels.map(reel=>{const reports=porReel.get(reel.id)||[],estado=reel.statusModeracao||((reel.ativo===true)?"liberado":"pendente"),youtubeId=obterYoutubeId(reel.videoUrl||""),preview=youtubeId?`<a href="https://www.youtube.com/watch?v=${esc(youtubeId)}" target="_blank" rel="noopener noreferrer">Abrir vídeo no YouTube ↗</a>`:`<video src="${esc(reel.videoUrl||"")}" controls playsinline preload="metadata" style="width:100%;max-height:320px;background:#111;border-radius:10px"></video>`;return `<article class="adminStoreRow"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><strong>${esc(reel.produtoNome||"Reel sem produto")}</strong><span style="font-size:11px;font-weight:800;color:${estado==="liberado"?"#166534":"#991b1b"}">${esc(estado.toUpperCase())}</span></div><p style="font-size:12px;color:#64748b;margin:6px 0">Vendedor: ${esc(reel.vendedorNome||reel.vendedorId||"não informado")} · ${reports.length} denúncia(s)</p>${reel.legenda?`<p style="font-size:13px;margin:7px 0">${esc(reel.legenda)}</p>`:""}<div style="margin:9px 0">${preview}</div>${reports.length?`<div style="padding:10px;border-radius:10px;background:#fff7ed;margin:8px 0"><strong>Denúncias recebidas</strong>${reports.map((denuncia,index)=>`<p style="font-size:12px;margin-top:6px"><b>${index+1}.</b> ${esc(denuncia.motivo||"Sem motivo informado")} <span style="color:#64748b">(usuário ${esc(denuncia.denuncianteId||"não identificado")})</span></p>`).join("")}</div>`:"<p style=\"font-size:12px;color:#64748b\">Sem denúncias registradas.</p>"}<div class="adminStoreActions"><button type="button" class="btnSmallGreen" data-admin-reel-action="liberar" data-admin-reel="${esc(reel.id)}">✅ Liberar vídeo</button><button type="button" class="btnSmallDanger" data-admin-reel-action="bloquear" data-admin-reel="${esc(reel.id)}">⛔ Bloquear vídeo</button><button type="button" class="btnSmallDanger" data-admin-reel-action="excluir" data-admin-reel="${esc(reel.id)}">🗑️ Excluir vídeo</button></div></article>`}).join("");area.querySelectorAll("[data-admin-reel]").forEach(botao => botao.addEventListener("click", () => {
-  const reelId = botao.dataset.adminReel;
-  const acao = botao.dataset.adminReelAction;
-  
-  if (acao === "excluir") {
-    excluirReelAdmin(reelId);
-  } else {
-    moderarReelAdmin(reelId, acao);
-  }
-}))}catch(erro){console.error("Erro ao carregar moderação de Reels:",erro);area.textContent=erro?.code==="permission-denied"?"O Firebase bloqueou a leitura. Confira as regras das coleções reels e denunciasReels.":"Não foi possível carregar a fila de moderação. Tente novamente."}}
-
-async function excluirReelAdmin(reelId) {
-  if (!currentUser || currentUser.uid !== ADMIN_UID) {
-    return toast("Acesso restrito ao administrador.");
-  }
-
-  if (!confirm(
-    "Tem certeza que deseja excluir definitivamente este vídeo e suas denúncias? Esta ação não poderá ser desfeita."
-  )) return;
-
-  try {
-    const resposta = await fetch("/api/excluir-reel", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${await currentUser.getIdToken()}`
-      },
-      body: JSON.stringify({ reelId })
-    });
-
-    const resultado = await resposta.json().catch(() => ({}));
-
-    if (!resposta.ok || !resultado.sucesso) {
-      throw new Error(
-        resultado.erro || "Não foi possível excluir o vídeo."
-      );
-    }
-
-    reelsCache = reelsCache.filter(reel => reel.id !== reelId);
-    renderReels();
-
-    toast("Vídeo e denúncias excluídos com sucesso.");
-    await carregarReelsAdmin();
-
-  } catch (erro) {
-    console.error("Erro ao excluir Reel:", erro);
-    toast(erro.message || "Não foi possível excluir o vídeo.");
-  }
-}
-
-
-async function moderarReelAdmin(reelId,acao){if(!currentUser||currentUser.uid!==ADMIN_UID)return toast("Acesso restrito ao administrador.");const liberar=acao==="liberar";if(!confirm(liberar?"Liberar este vídeo para aparecer publicamente?":"Bloquear este vídeo e removê-lo do feed público?"))return;try{await updateDoc(doc(db,"reels",reelId),{ativo:liberar,statusModeracao:liberar?"liberado":"bloqueado",moderadoPor:currentUser.uid,moderadoEm:serverTimestamp()});reelsCache=reelsCache.map(reel=>reel.id===reelId?{...reel,ativo:liberar,statusModeracao:liberar?"liberado":"bloqueado"}:reel);renderReels();toast(liberar?"Vídeo liberado no feed.":"Vídeo bloqueado e removido do feed.");await carregarReelsAdmin()}catch(erro){console.error("Erro ao moderar Reel:",erro);toast("Não foi possível atualizar o Reel. Confira as regras de gravação do Firestore.")}}
-
-async function carregarReels(){const feed=$("reelsFeed");if(!feed)return;feed.innerHTML='<div class="reelsEmpty">Carregando vídeos...</div>';try{const resultado=await getDocs(query(collection(db,"reels"),where("ativo","==",true),where("statusModeracao","==","liberado"),orderBy("criadoEm","desc"),limit(40)));reelsCache=resultado.docs.map(documento=>({id:documento.id,...documento.data()})).filter(reel=>reel.ativo===true&&reel.statusModeracao==="liberado").sort((a,b)=>millisReel(b.criadoEm)-millisReel(a.criadoEm));renderReels()}catch(erro){console.error("Erro ao carregar Reels:",erro);feed.innerHTML='<div class="reelsEmpty">Não foi possível carregar os vídeos. Confira as regras de leitura da coleção <strong>reels</strong> no Firestore e tente novamente.</div>'}}
-
-async function abrirProdutoDoReel(produtoId, produtoColecao="produtos"){
-  if(!produtoId)return toast("Este Reel não tem um anúncio vinculado.");
-  try{
-    const colecao=produtoColecao==="produtosLoja"?"produtosLoja":"produtos";
-    let produto=colecao==="produtos"?allProducts.find(item=>item.id===produtoId):null;
-    if(!produto){
-      const resultado=await getDoc(doc(db,colecao,produtoId));
-      if(resultado.exists())produto={id:resultado.id,...resultado.data()};
-    }
-    if(!produto||produto.ativo===false||(colecao==="produtos"&&!isPublicProduct(produto)))return toast("Este anúncio não está mais disponível.");
-    openProduct({...produto,lojaId:produto.lojaId||(colecao==="produtosLoja"?produto.vendedorId:null)});
-  }catch(erro){
-    console.error("Erro ao abrir anúncio do Reel:",erro);
-    toast("Não foi possível abrir este anúncio agora.");
-  }
-}
-async function verificarElegibilidadeReel(uid){
-  const [lojaSnap, estabelecimentosSnap] = await Promise.all([
-    getDoc(doc(db,"lojas",uid)).catch(()=>null),
-    getDocs(query(collection(db,"estabelecimentosProfissionais"),where("proprietarioId","==",uid))).catch(()=>null)
-  ]);
-  const lojaAtiva=lojaSnap?.exists()&&lojaSnap.data().ativo===true&&lojaSnap.data().statusAdmin!=="suspensa";
-  const estabelecimentoAtivo=!!estabelecimentosSnap?.docs.some(documento=>{
-    const dados=documento.data();
-    return dados.ativo===true&&dados.statusAdmin!=="suspenso";
-  });
-  return {lojaAtiva,estabelecimentoAtivo,elegivel:lojaAtiva||estabelecimentoAtivo};
-}
-
-async function preencherProdutosReel(){
-  const select=$("reelProductSelect");
-  if(!select||!currentUser)return;
-  select.innerHTML='<option value="">Verificando sua loja ou estabelecimento...</option>';
-  try{
-    const elegibilidade=await verificarElegibilidadeReel(currentUser.uid);
-    if(!elegibilidade.elegivel){
-      reelsProductsCache=[];
-      select.innerHTML='<option value="">É necessário ter uma loja ou estabelecimento ativo</option>';
-      toast("A publicação de vídeos é exclusiva para contas com loja ou estabelecimento ativo.");
-      return;
-    }
-    const consultas=[getDocs(query(collection(db,"produtos"),where("vendedorId","==",currentUser.uid)))];
-    if(elegibilidade.lojaAtiva)consultas.push(getDocs(query(collection(db,"produtosLoja"),where("lojaId","==",currentUser.uid))));
-    const resultados=await Promise.all(consultas);
-    reelsProductsCache=[];
-    resultados[0].docs.forEach(documento=>{
-      const produto={id:documento.id,...documento.data(),_reelColecao:"produtos"};
-      if(isPublicProduct(produto))reelsProductsCache.push(produto);
-    });
-    if(resultados[1])resultados[1].docs.forEach(documento=>{
-      const produto={id:documento.id,...documento.data(),_reelColecao:"produtosLoja"};
-      if(produto.ativo===true)reelsProductsCache.push(produto);
-    });
-    select.innerHTML='<option value="">Selecione um anúncio ativo seu</option>'+reelsProductsCache.map(produto=>`<option value="${esc(produto._reelColecao+":"+produto.id)}">${esc(produto.nome)} — ${money(produto.preco)}</option>`).join("");
-    if(!reelsProductsCache.length)select.innerHTML='<option value="">Publique um anúncio ativo antes de enviar um vídeo</option>';
-  }catch(erro){
-    console.error("Erro ao verificar elegibilidade para Reels:",erro);
-    reelsProductsCache=[];
-    select.innerHTML='<option value="">Não foi possível verificar sua loja/estabelecimento</option>';
-    toast("Não foi possível verificar sua elegibilidade. Tente novamente.");
-  }
-}
-
-async function abrirPublicacaoReel(){
-  if(!currentUser)return showAuth("login");
-  await preencherProdutosReel();
-  if(!reelsProductsCache.length)return;
-  openModal("publishReelModal");
-}
-function validarVideoReel(arquivo){
-  return new Promise((resolve,reject)=>{
-    const url=URL.createObjectURL(arquivo);
-    const video=document.createElement("video");
-    video.preload="metadata";
-    video.onloadedmetadata=()=>{
-      const duracao=video.duration;
-      URL.revokeObjectURL(url);
-      if(!Number.isFinite(duracao)||duracao<=0||duracao>60)reject(new Error("O vídeo precisa ter no máximo 60 segundos."));
-      else resolve(duracao);
-    };
-    video.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Não foi possível ler o vídeo. Escolha um MP4, WebM ou MOV válido."))};
-    video.src=url;
-  });
-}
-
-async function publicarReel(evento){
-  evento.preventDefault();
-  if(!currentUser)return showAuth("login");
-  const elegibilidade=await verificarElegibilidadeReel(currentUser.uid).catch(()=>({elegivel:false}));
-  if(!elegibilidade.elegivel)return toast("A publicação de vídeos é exclusiva para contas com loja ou estabelecimento ativo.");
-  const modo=document.querySelector('input[name="reelSource"]:checked')?.value||"upload";
-  const arquivo=$("reelVideoFile").files?.[0];
-  const youtubeId=modo==="youtube"?obterYoutubeId($("reelYoutubeUrl").value):"";
-  const [colecao,produtoId]=String($("reelProductSelect").value||"").split(":");
-  const produto=reelsProductsCache.find(item=>item.id===produtoId&&item._reelColecao===colecao);
-  if(!produto)return toast("Selecione um anúncio ativo seu.");
-  if(modo==="upload"&&!arquivo)return toast("Escolha um vídeo para publicar.");
-  if(modo==="youtube"&&!youtubeId)return toast("Informe um link válido de vídeo do YouTube.");
-  if(modo==="upload"&&!['video/mp4','video/webm','video/quicktime'].includes(arquivo.type))return toast("Use um vídeo nos formatos MP4, WebM ou MOV.");
-  if(modo==="upload"&&arquivo.size>50*1024*1024)return toast("O vídeo deve ter no máximo 50 MB.");
-  const botao=$("publishReelSubmit");
-  botao.disabled=true;
-  botao.textContent=modo==="upload"?"Verificando vídeo...":"Publicando link...";
-  try{
-    if(modo==="upload")await validarVideoReel(arquivo);
-    const reelRef=doc(collection(db,"reels"));
-    let videoUrl;
-    if(modo==="youtube")videoUrl=`https://www.youtube.com/watch?v=${youtubeId}`;
-    else{
-      if(!storage){storage=getStorage(app);storageRef=firebaseStorageRef;uploadBytes=firebaseUploadBytes;getDownloadURL=firebaseGetDownloadURL;}
-      const extensao=arquivo.type.includes("webm")?"webm":arquivo.type.includes("quicktime")?"mov":"mp4";
-      const arquivoRef=storageRef(storage,`reels/${currentUser.uid}/${reelRef.id}.${extensao}`);
-      botao.textContent="Enviando vídeo...";
-      await uploadBytes(arquivoRef,arquivo,{contentType:arquivo.type});
-      videoUrl=await getDownloadURL(arquivoRef);
-    }
-    const resposta=await fetch("/api/publicar-reel",{
-      method:"POST",
-      headers:{"Content-Type":"application/json",Authorization:`Bearer ${await currentUser.getIdToken()}`},
-      body:JSON.stringify({
-        reelId:reelRef.id,
-        produtoId:produto.id,
-        produtoColecao:produto._reelColecao,
-        videoUrl,
-        legenda:$("reelCaption").value.trim().slice(0,300)
-      })
-    });
-    const resultado=await resposta.json().catch(()=>({}));
-    if(!resposta.ok)throw new Error(resultado.erro||"Não foi possível publicar o vídeo.");
-    $("publishReelForm").reset();
-    alternarOrigemReel();
-    closeModal("publishReelModal");
-    toast("Vídeo publicado automaticamente!");
-    await carregarReels();
-  }catch(erro){
-    console.error("Erro ao publicar Reel:",erro);
-    toast(erro?.message||"Não foi possível publicar o vídeo. Confira as regras do Firebase Storage e do Firestore.");
-  }finally{
-    botao.disabled=false;
-    botao.textContent="Publicar vídeo";
-  }
-}
-function alternarOrigemReel(){const modo=document.querySelector('input[name="reelSource"]:checked')?.value||"upload",upload=modo==="upload";$("reelUploadGroup").classList.toggle("hidden",!upload);$("reelYoutubeGroup").classList.toggle("hidden",upload);$("reelVideoFile").required=upload;$("reelYoutubeUrl").required=!upload}document.querySelectorAll('input[name="reelSource"]').forEach(input=>input.addEventListener("change",alternarOrigemReel));alternarOrigemReel();$("publishReelForm").onsubmit=publicarReel;$("publishReelBtn").onclick=abrirPublicacaoReel;$("homeOpenReels").onclick=()=>showInternalPage("reelsPage");$("refreshAdminReelsBtn").onclick=carregarReelsAdmin;
+// REELS — feed, publicação e moderação isolados no módulo dedicado.
+const reelsModule = createReelsModule({
+  db,
+  app,
+  firestore: { doc, collection, query, orderBy, getDocs, where, limit, addDoc, serverTimestamp, updateDoc, getDoc },
+  storageApi: { getStorage, ref: firebaseStorageRef, uploadBytes: firebaseUploadBytes, getDownloadURL: firebaseGetDownloadURL },
+  getCurrentUser: () => currentUser,
+  adminUid: ADMIN_UID,
+  getProducts: () => allProducts,
+  isPublicProduct,
+  openProduct,
+  toast,
+  showAuth,
+  openModal,
+  closeModal,
+  navigate: showInternalPage,
+  escapeHtml: esc,
+  formatMoney: money
+});
+function renderReels() { reelsModule.renderFeed(); }
+function carregarReels() { return reelsModule.loadFeed(); }
+function carregarReelsAdmin() { return reelsModule.loadAdmin(); }
+reelsModule.bindUI();
 
 function createProductCard(p){let card=document.createElement("div");
 card.className="productCard";
@@ -6094,221 +5754,17 @@ function openProduct(p) {
 // ==================================================
 // CHAT, MENSAGENS E CONVERSAS — DADOS E ENVIO
 // ==================================================
-async function startChat(p,offer=false){if(!currentUser)return showAuth("login");
-if(p.vendedorId===currentUser.uid)return toast("Você não pode conversar com você mesmo.");
-currentChatProduct=p;
-currentConversationId=`${p.id}_${currentUser.uid}_${p.vendedorId}`;
-let ref=doc(db,"conversas",currentConversationId);
-try{let snap=await getDoc(ref);
-if(!snap.exists())await setDoc(ref,{produtoId:p.id,produtoNome:p.nome,produtoPreco:Number(p.preco||0),vendedorId:p.vendedorId,compradorId:currentUser.uid,participantes:[currentUser.uid,p.vendedorId],ultimaMensagem:"",atualizadoEm:serverTimestamp()});
-closeModal("productModal");
-openChatModal();
-if(offer)openOffer(p)}catch(e){console.error("Erro ao abrir conversa:",e);
-toast("Não foi possível abrir a conversa. Confira as regras do Firestore.")}}
-function openChatModal(){if(!currentConversationId)return;
-$("chatTitle").textContent=currentChatProduct?.nome||"Conversa";
-$("chatProductInfo").textContent=currentChatProduct?money(currentChatProduct.preco):"";
-$("chatModal").classList.add("open");
-$("offerBtn").style.display=currentChatProduct?.vendedorId===currentUser?.uid?"none":"block";
-listenMessages();
-loadConversationOffers()}
-function listenMessages(){
-  if(currentChatUnsub)currentChatUnsub();
-
-  let q=query(
-    collection(db,"conversas",currentConversationId,"mensagens"),
-    orderBy("criadoEm","desc"),
-    limit(100)
-  );
-
-  currentChatUnsub=onSnapshot(q,s=>{
-    let c=$("messagesList");
-    c.innerHTML="";
-    [...s.docs].reverse().forEach(d=>{
-      let m=d.data();
-      let mine=m.remetenteId===currentUser.uid;
-      const nomeRemetente = String(
-        m.remetenteNome ||
-        (mine ? currentUserData?.nome : (m.remetenteId === currentChatProduct?.vendedorId ? currentChatProduct?.vendedorNome : "Comprador")) ||
-        (mine ? currentUser?.displayName || currentUser?.email : "Usuário") ||
-        (mine ? "Você" : "Remetente")
-      ).trim();
-
-      let row=document.createElement("div");
-      row.style.cssText=`display:flex;justify-content:${mine?'flex-end':'flex-start'};margin:6px 0`;
-
-      row.innerHTML=`<div style="max-width:82%;padding:9px 12px;border-radius:14px;background:${mine?'#111827':'#fff'};color:${mine?'#fff':'#111827'};font-size:13px"><div style="font-size:10px;font-weight:700;opacity:.75;margin-bottom:4px">${esc(nomeRemetente)}</div><div>${esc(m.texto)}</div></div>`;
-
-      c.appendChild(row); if(!mine && m.lida!==true) updateDoc(doc(db,"conversas",currentConversationId,"mensagens",d.id),{lida:true}).catch(e=>console.error("Erro ao marcar mensagem como lida:",e));
-    });
-    if(s.size===100){const aviso=document.createElement("div");aviso.textContent="Exibindo as 100 mensagens mais recentes desta conversa.";aviso.style.cssText="text-align:center;color:#6b7280;font-size:11px;padding:8px";c.prepend(aviso)}
-    c.scrollTop=c.scrollHeight;
-  });
-}async function sendMessage(){let input=$("chatMessageInput"),text=input.value.trim();
-if(!text||!currentConversationId)return;
-if(!currentUser){toast("Entre na sua conta para enviar mensagens.");return;}
-if(text.length>2000){toast("A mensagem deve ter no máximo 2.000 caracteres.");return;}
- try{await addDoc(collection(db,"conversas",currentConversationId,"mensagens"),{remetenteId:currentUser.uid,remetenteNome:String(currentUserData?.nome || currentUserData?.nomeCompleto || currentUser?.displayName || currentUser?.email || "Usuário").trim(),texto:text,criadoEm:serverTimestamp(),lida:false});
-await updateDoc(doc(db,"conversas",currentConversationId),{ultimaMensagem:text,atualizadoEm:serverTimestamp()});
- input.value=""}catch(e){toast("Não foi possível enviar a mensagem.")}}
-$("sendMessageBtn").onclick=sendMessage;
-$("chatMessageInput").onkeydown=e=>{if(e.key==="Enter")sendMessage()};
-$("clearConversationsBtn").onclick=limparConversasUsuario;
-
-
-// ==================================================
-// LISTA DE CONVERSAS
-// ==================================================
-async function loadConversations() {
-  const container = $("chatList");
-
-  if (!currentUser) {
-    container.innerHTML = "";
-    return;
-  }
-
-  container.innerHTML =
-    '<div class="emptyState"><div class="emptyIcon">💬</div><strong>Carregando conversas...</strong></div>';
-
-  try {
-    // Busca separadamente as conversas em que o usuário é comprador
-    // e aquelas em que é vendedor. As regras do Firestore autorizam
-    // cada consulta pelo respectivo campo, sem expor conversas alheias.
-    const [compradorSnapshot, vendedorSnapshot] = await Promise.all([
-      getDocs(query(
-        collection(db, "conversas"),
-        where("compradorId", "==", currentUser.uid),
-        limit(50)
-      )),
-      getDocs(query(
-        collection(db, "conversas"),
-        where("vendedorId", "==", currentUser.uid),
-        limit(50)
-      ))
-    ]);
-
-    const unicas = new Map();
-
-    [...compradorSnapshot.docs, ...vendedorSnapshot.docs].forEach(documento => {
-      unicas.set(documento.id, {
-        id: documento.id,
-        ...documento.data()
-      });
-    });
-
-    renderConversations([...unicas.values()]);
-  } catch (erro) {
-    console.error(
-      "Erro ao carregar conversas:",
-      erro.code,
-      erro.message
-    );
-
-    container.innerHTML = '<div class="emptyState"><div class="emptyIcon">⚠️</div><strong>Não foi possível carregar as conversas.</strong><div style="margin-top:5px">Tente novamente em instantes.</div></div>';
-  }
-}
-async function limparConversasUsuario(){
-  if(!currentUser)return showAuth("login");
-  if(!confirm("Apagar permanentemente todas as suas conversas e mensagens? Isso também removerá o histórico para a outra pessoa e não pode ser desfeito."))return;
-  const botao=$("clearConversationsBtn");
-  botao.disabled=true;
-  botao.textContent="Limpando conversas...";
-  try{
-    const uid=currentUser.uid;
-    const [comprador,vendedor]=await Promise.all([
-      getDocs(query(collection(db,"conversas"),where("compradorId","==",uid))),
-      getDocs(query(collection(db,"conversas"),where("vendedorId","==",uid)))
-    ]);
-    const conversas=new Map([...comprador.docs,...vendedor.docs].map(s=>[s.id,s.ref]));
-    let apagadas=0;
-    for(const [id,ref] of conversas){
-      for(const subcolecao of ["mensagens","ofertas"]){
-        const snap=await getDocs(collection(db,"conversas",id,subcolecao));
-        for(let i=0;i<snap.docs.length;i+=20){
-          await Promise.all(snap.docs.slice(i,i+20).map(item=>deleteDoc(item.ref)));
-        }
-      }
-      await deleteDoc(ref);
-      apagadas++;
-    }
-    if(currentChatUnsub){currentChatUnsub();currentChatUnsub=null}
-    currentConversationId=null;
-    closeModal("chatModal");
-    toast(apagadas?`${apagadas} conversa(s) e seus históricos foram apagados.`:"Não havia conversas para limpar.");
-    await loadConversations();
-  }catch(erro){
-    console.error("Erro ao limpar conversas:",erro);
-    toast("Não foi possível limpar todas as conversas. Confira as regras do Firestore para excluir conversas, mensagens e ofertas.");
-    await loadConversations();
-  }finally{
-    botao.disabled=false;
-    botao.textContent="🧹 Limpar todas as conversas";
-  }
-}
-function renderConversations(list) {
-  renderChatConversations({
-    container: $("chatList"),
-    conversations: list,
-    user: currentUser,
-    onSelect: conversa => {
-      currentConversationId = conversa.id;
-      currentChatProduct = allProducts.find(produto => produto.id === conversa.produtoId) || {
-        id: conversa.produtoId,
-        nome: conversa.produtoNome,
-        preco: conversa.produtoPreco,
-        vendedorId: conversa.vendedorId
-      };
-      openChatModal();
-    }
-  });
-}
-function openOffer(p = currentChatProduct) {
-  if (!p) return;
-  if (p.vendedorId === currentUser?.uid) return toast("Você é o vendedor deste anúncio.");
-  currentOfferProduct = p;
-  $("offerContext").textContent = `${p.nome} · preço anunciado ${money(p.preco)}`;
-  $("offerValue").value = "";
-  $("offerValue").max = String(Math.max(1, Number(p.preco || 0) * 10));
-  $("offerModal").classList.add("open");
-}
-
-// ==================================================
-async function loadConversationOffers(){let c=$("sellerOfferActions");
-if(!c||!currentConversationId||!currentUser)return;
-c.classList.remove("hidden");
-c.innerHTML='<div style="font-size:13px;color:#6b7280">Carregando ofertas...</div>';
-try{let snap=await getDocs(query(collection(db,"conversas",currentConversationId,"ofertas"),orderBy("criadoEm","desc"),limit(20)));
-c.innerHTML="";
-if(snap.empty){c.classList.add("hidden");
-return}let heading=document.createElement("div");
-heading.textContent="Ofertas deste anúncio";
-heading.style.cssText="font-weight:800;font-size:14px;margin:10px 0";
-c.appendChild(heading);
-snap.forEach(ds=>{let o=ds.data(),row=document.createElement("div");row.style.cssText="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px;margin:7px 0;font-size:13px";let status=o.status||"pendente",statusText=status==="aceita"?"Aceita":status==="recusada"?"Recusada":"Pendente";row.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px"><strong>${money(o.valor)}</strong><span style="color:${status==='aceita'?'#15803d':status==='recusada'?'#b91c1c':'#92400e'}">${statusText}</span></div><div style="font-size:11px;color:#6b7280;margin-top:3px">${o.compradorId===currentUser.uid?"Sua oferta":"Oferta do comprador"}</div>`;if(status==="pendente"&&o.vendedorId===currentUser.uid){let actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;margin-top:9px";let yes=document.createElement("button");yes.className="btn btnPrimary";yes.textContent="Aceitar";yes.style.flex="1";yes.onclick=()=>respondToOffer(ds.id,"aceita",o);let no=document.createElement("button");no.className="btn";no.textContent="Recusar";no.style.cssText="flex:1;background:#f3f4f6;color:#111827";no.onclick=()=>respondToOffer(ds.id,"recusada",o);actions.append(yes,no);row.appendChild(actions)}c.appendChild(row)});
- }catch(e){console.error("Erro ao carregar ofertas",e);
-c.innerHTML='<div style="font-size:12px;color:#b91c1c">Não foi possível carregar as ofertas. Confira as regras do Firestore.</div>'}}
-async function respondToOffer(offerId,status,o){if(!currentConversationId||o.vendedorId!==currentUser?.uid)return toast("Ação não permitida.");
-try{await updateDoc(doc(db,"conversas",currentConversationId,"ofertas",offerId),{status,respondidaEm:serverTimestamp(),respondidaPor:currentUser.uid});
-let msg=status==="aceita"?`✅ O vendedor aceitou a oferta de ${money(o.valor)}.`:`A oferta de ${money(o.valor)} foi recusada pelo vendedor.`;
- await addDoc(collection(db,"conversas",currentConversationId,"mensagens"),{remetenteId:currentUser.uid,remetenteNome:String(currentUserData?.nome || currentUserData?.nomeCompleto || currentUser?.displayName || currentUser?.email || "Usuário").trim(),texto:msg,criadoEm:serverTimestamp(),lida:false});
-await updateDoc(doc(db,"conversas",currentConversationId),{ultimaMensagem:msg,atualizadoEm:serverTimestamp()});
-toast(status==="aceita"?"Oferta aceita.":"Oferta recusada.");
- await loadConversationOffers()}catch(e){console.error(e);
-toast("Não foi possível responder à oferta. Confira as regras do Firestore.")}}
-$("offerBtn").onclick=()=>openOffer(currentChatProduct);
-$("submitOfferBtn").onclick=async()=>{let value=Number($("offerValue").value);
-if(!Number.isFinite(value)||value<=0)return toast("Digite um valor válido maior que zero.");
-if(currentOfferProduct?.preco>0 && value>Number(currentOfferProduct.preco)*10)return toast("A oferta não pode ultrapassar 10 vezes o preço anunciado.");
-if(!currentConversationId||!currentOfferProduct||!currentUser)return toast("Abra uma conversa antes de fazer uma oferta.");
-if(currentOfferProduct.vendedorId===currentUser.uid)return toast("Você não pode fazer oferta no seu próprio anúncio.");
-try{let offerRef=await addDoc(collection(db,"conversas",currentConversationId,"ofertas"),{produtoId:currentOfferProduct.id,compradorId:currentUser.uid,vendedorId:currentOfferProduct.vendedorId,valor:Number(value.toFixed(2)),status:"pendente",criadoEm:serverTimestamp()});
-let msg=`💰 Fiz uma oferta de ${money(value)} pelo anúncio.`;
- await addDoc(collection(db,"conversas",currentConversationId,"mensagens"),{remetenteId:currentUser.uid,remetenteNome:String(currentUserData?.nome || currentUserData?.nomeCompleto || currentUser?.displayName || currentUser?.email || "Usuário").trim(),texto:msg,criadoEm:serverTimestamp(),lida:false});
-await updateDoc(doc(db,"conversas",currentConversationId),{ultimaMensagem:msg,atualizadoEm:serverTimestamp()});
-closeModal("offerModal");
- toast("Oferta enviada!");
-await loadConversationOffers()}catch(e){console.error(e);
- toast("Não foi possível enviar a oferta. Confira as regras do Firestore.")}};
+chatModule = createChatModule({
+  db,
+  firestore: { doc, setDoc, getDoc, addDoc, collection, query, orderBy, getDocs, where, serverTimestamp, updateDoc, onSnapshot, limit, deleteDoc },
+  getCurrentUser: () => currentUser,
+  getCurrentUserData: () => currentUserData,
+  getProducts: () => allProducts,
+  escapeHtml: esc, formatMoney: money, toast, showAuth, openModal, closeModal
+});
+chatModule.bindUI();
+function startChat(product, offer = false) { return chatModule.startChat(product, offer); }
+function loadConversations() { return chatModule.loadConversations(); }
 
 
 

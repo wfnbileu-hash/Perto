@@ -413,10 +413,9 @@ export function initGestaoProfissionais(bridge) {
         </select>
       </label>
 
-      <label style="display:block;margin-top:14px;font-size:13px;font-weight:700">
-        Data da consulta
-        <input id="ppAgendaDate" type="date"
-          style="display:block;width:100%;padding:12px;margin-top:6px;border:1px solid #cbd5e1;border-radius:10px">
+      <div id="ppAgendaCalendar" style="margin-top:14px;padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#fff">Carregando calendário...</div>
+      <label style="display:block;margin-top:14px;font-size:13px;font-weight:700">Data da consulta
+        <input id="ppAgendaDate" type="date" style="display:block;width:100%;padding:12px;margin-top:6px;border:1px solid #cbd5e1;border-radius:10px">
       </label>
 
       <div id="ppAgendaContent"
@@ -1423,6 +1422,60 @@ function preencherFormulario(item) {
     campoData.min = formatarData(hoje);
     campoData.max = formatarData(limite);
     campoData.value = campoData.min;
+    const calendario = $("ppAgendaCalendar");
+    const diasComAgendamento = new Set();
+    const nomesDias = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+    const datasAgenda = Array.from({ length: 14 }, (_, indice) => {
+      const data = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + indice);
+      return formatarData(data);
+    });
+    let solicitacaoCalendario = 0;
+    function renderizarCalendario() {
+      if (!calendario) return;
+      const selecionada = campoData.value;
+      const primeiroDia = new Date(`${datasAgenda[0]}T00:00:00`).getDay();
+      const celulasVazias = Array.from({ length: primeiroDia }, () => '<span aria-hidden="true"></span>').join("");
+      const dias = datasAgenda.map(dataISO => {
+        const data = new Date(`${dataISO}T00:00:00`);
+        const marcado = diasComAgendamento.has(dataISO);
+        const ativo = dataISO === selecionada;
+        const numero = String(data.getDate());
+        const descricao = `${nomesDias[data.getDay()]}, ${data.toLocaleDateString("pt-BR")}${marcado ? ", possui agendamento" : ""}`;
+        return `<button type="button" data-agenda-calendar-date="${dataISO}" aria-label="${descricao}" aria-pressed="${ativo}" style="position:relative;min-height:54px;padding:6px 2px;border:1px solid ${ativo ? "#0f766e" : "#e2e8f0"};border-radius:10px;background:${ativo ? "#eaf6f3" : "#fff"};color:${ativo ? "#0f766e" : "#0f172a"};font-weight:800;cursor:pointer">${numero}${marcado ? '<span aria-label="Agendamento" style="display:block;width:7px;height:7px;margin:4px auto 0;border-radius:50%;background:#f59e0b"></span>' : '<span style="display:block;height:7px;margin-top:4px"></span>'}</button>`;
+      }).join("");
+      calendario.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><strong>Próximos 14 dias</strong><small style="color:#64748b">● Dia com agendamento</small></div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;margin-bottom:5px">${nomesDias.map(dia => `<span style="font-size:11px;color:#64748b;font-weight:700">${dia}</span>`).join("")}</div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px">${celulasVazias}${dias}</div>`;
+      calendario.querySelectorAll("[data-agenda-calendar-date]").forEach(botao => botao.addEventListener("click", () => {
+        campoData.value = botao.dataset.agendaCalendarDate;
+        renderizarCalendario();
+        campoData.onchange?.();
+      }));
+    }
+    async function carregarCalendario() {
+      const solicitacaoAtual = ++solicitacaoCalendario;
+      calendario.textContent = "Consultando agendamentos dos próximos dias...";
+      try {
+        const agendamentosRef = collection(db, "estabelecimentosProfissionais", estabelecimentoAgendaAtual.id, "agendamentos");
+        const resultados = await Promise.all(datasAgenda.map(data => getDocs(query(
+          agendamentosRef,
+          where("data", "==", data),
+          where("profissionalId", "==", profissionalAgendaAtual.uid)
+        ))));
+        if (solicitacaoAtual !== solicitacaoCalendario) return;
+        diasComAgendamento.clear();
+        resultados.forEach((snapshot, indice) => {
+          const temAgendamento = snapshot.docs.some(documento => {
+            const status = String(documento.data().status || "pendente").toLowerCase();
+            return !["cancelado", "recusado", "concluido", "expirado"].includes(status);
+          });
+          if (temAgendamento) diasComAgendamento.add(datasAgenda[indice]);
+        });
+        renderizarCalendario();
+      } catch (erro) {
+        if (solicitacaoAtual !== solicitacaoCalendario) return;
+        console.error("[Perto Profissionais] Erro ao consultar marcações do calendário:", erro);
+        calendario.textContent = "Não foi possível carregar as marcações do calendário.";
+      }
+    }
 
     let solicitacaoAgenda = 0;
 
@@ -1430,7 +1483,6 @@ function preencherFormulario(item) {
       const conteudo = $("ppAgendaContent");
       const solicitacaoAtual = ++solicitacaoAgenda;
       const dataSelecionada = campoData.value;
-
       conteudo.textContent = "Consultando agenda e agendamentos...";
 
       try {
@@ -1438,7 +1490,6 @@ function preencherFormulario(item) {
         const data = new Date(partes[0], partes[1] - 1, partes[2]);
         const diaSemana = data.getDay() === 0 ? 7 : data.getDay();
         const dataFormatada = data.toLocaleDateString("pt-BR");
-
         const disponibilidadeRef = doc(
           db,
           "estabelecimentosProfissionais",
@@ -1448,14 +1499,12 @@ function preencherFormulario(item) {
           "disponibilidade",
           String(diaSemana)
         );
-
         const agendamentosRef = collection(
           db,
           "estabelecimentosProfissionais",
           estabelecimentoAgendaAtual.id,
           "agendamentos"
         );
-
         const [disponibilidadeSnap, agendamentosSnap] = await Promise.all([
           getDoc(disponibilidadeRef),
           getDocs(query(
@@ -1467,19 +1516,13 @@ function preencherFormulario(item) {
 
         if (solicitacaoAtual !== solicitacaoAgenda) return;
 
-        const agendamentos = [];
-        agendamentosSnap.forEach(documento => {
-          agendamentos.push({
-            id: documento.id,
-            ...documento.data()
-          });
-        });
-
-        agendamentos.sort((a, b) =>
-          String(a.inicio || "").localeCompare(String(b.inicio || ""))
-        );
-
+        const agendamentos = agendamentosSnap.docs.map(documento => ({
+          id: documento.id,
+          ...documento.data()
+        }));
         const horario = disponibilidadeSnap.exists() ? disponibilidadeSnap.data() : null;
+
+        agendamentos.sort((a, b) => String(a.inicio || "").localeCompare(String(b.inicio || "")));
         const expedienteAtivo = horario?.ativo === true;
 
         const statusTexto = {
@@ -1631,7 +1674,7 @@ function preencherFormulario(item) {
               });
 
               avisar("Status do agendamento atualizado.");
-              await carregarDia();
+              await carregarCalendario(); await carregarDia();
             } catch (erro) {
               console.error("[Perto Profissionais] Erro ao atualizar agendamento:", erro);
               avisar("Não foi possível atualizar o agendamento.");
@@ -1650,7 +1693,7 @@ function preencherFormulario(item) {
       }
     }
 
-    campoData.onchange = () => {
+    campoData.onchange = () => { renderizarCalendario();
       if (
         campoData.value >= campoData.min &&
         campoData.value <= campoData.max
@@ -1662,7 +1705,7 @@ function preencherFormulario(item) {
       }
     };
 
-    await carregarDia();
+    await Promise.all([carregarCalendario(), carregarDia()]);
   }
 
   async function abrirDisponibilidade(estabelecimento) {
