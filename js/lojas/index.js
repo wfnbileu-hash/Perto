@@ -10,16 +10,21 @@ export function initPertoLojas(bridge) {
   }
 
   const firestore = bridge.firestore || {};
-  const { collection, getDoc, getDocs, doc, query, where } = firestore;
-  if (!collection || !getDocs || !doc || !query || !where) {
+  const { collection, doc, query, where, onSnapshot } = firestore;
+  if (!collection || !doc || !query || !where || !onSnapshot) {
     console.error("[Perto Lojas] Recursos Firestore incompletos.");
     return false;
   }
 
   let lojas = [];
+  let lojasAtivas = [];
+  let minhaLoja = null;
+  let lojasUnsub = null;
+  let minhaLojaUnsub = null;
   let carregada = false;
-  let cidadeCarregada = "";
-  let carregando = null;
+  let erroListener = false;
+  let primeiraLeituraResolve;
+  let primeiraLeitura = new Promise(resolve => { primeiraLeituraResolve = resolve; });
 
   function normalizarCidade(valor) {
     return String(valor || "")
@@ -32,69 +37,102 @@ export function initPertoLojas(bridge) {
       .trim();
   }
 
-  async function carregarVitrineLojas(forcarAtualizacao = false) {
+  function publicarLojas() {
     const resultados = document.getElementById("storesResults");
-    const campoCidade = document.getElementById("storeCity");
     if (!resultados) return;
 
-    const cidadeFiltro = campoCidade?.value.trim() || "";
-    const cidadeNormalizada = normalizarCidade(cidadeFiltro);
+    const cidade = normalizarCidade(document.getElementById("storeCity")?.value || "");
+    const lista = lojasAtivas.slice();
 
-    if (carregada && cidadeCarregada === cidadeNormalizada && !forcarAtualizacao) return;
-    if (carregando && !forcarAtualizacao) return carregando;
+    if (minhaLoja && !lista.some(loja => loja.id === minhaLoja.id)) {
+      lista.push({ ...minhaLoja, aguardandoAtivacao: minhaLoja.ativo !== true });
+    }
 
-    resultados.innerHTML = '<div class="storeEmpty">Carregando lojas...</div>';
-    carregando = (async () => {
-      try {
-        const resultado = await getDocs(query(
-          collection(bridge.db, "lojas"),
-          where("ativo", "==", true)
-        ));
+    lojas = lista
+      .filter(loja => !cidade || normalizarCidade(loja.cidade) === cidade)
+      .sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"));
 
-        const lojasAtivas = resultado.docs
-          .map(documento => ({ id: documento.id, ...documento.data() }))
-          .filter(loja =>
-            !cidadeNormalizada || normalizarCidade(loja.cidade) === cidadeNormalizada
-          );
+    carregada = true;
+    erroListener = false;
+    bridge.onStoresLoaded?.(lojas.slice());
+  }
 
-        const usuario = bridge.getCurrentUser?.() || bridge.auth.currentUser;
-        if (usuario) {
-          const minhaLoja = await getDoc(doc(bridge.db, "lojas", usuario.uid));
-          if (minhaLoja.exists() && !lojasAtivas.some(loja => loja.id === minhaLoja.id)) {
-            const dados = minhaLoja.data();
-            if (!cidadeNormalizada || normalizarCidade(dados.cidade) === cidadeNormalizada) {
-              lojasAtivas.push({
-                id: minhaLoja.id,
-                ...dados,
-                aguardandoAtivacao: dados.ativo !== true
-              });
-            }
-          }
-        }
+  function pararAtualizacoes() {
+    if (lojasUnsub) {
+      lojasUnsub();
+      lojasUnsub = null;
+    }
+    if (minhaLojaUnsub) {
+      minhaLojaUnsub();
+      minhaLojaUnsub = null;
+    }
+    carregada = false;
+    lojasAtivas = [];
+    minhaLoja = null;
+    lojas = [];
+    primeiraLeitura = new Promise(resolve => { primeiraLeituraResolve = resolve; });
+  }
 
-        lojasAtivas.sort((a, b) =>
-          String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR")
-        );
+  function iniciarAtualizacoes() {
+    if (lojasUnsub) return primeiraLeitura;
 
-        lojas = lojasAtivas;
-        cidadeCarregada = cidadeNormalizada;
-        carregada = true;
-        bridge.onStoresLoaded?.(lojas.slice());
-      } catch (erro) {
-        console.error("[Perto Lojas] Erro ao carregar a vitrine:", erro);
-        carregada = false;
-        resultados.innerHTML =
-          '<div class="storeEmpty">Não foi possível carregar as lojas. Tente novamente.</div>';
-      } finally {
-        carregando = null;
+    erroListener = false;
+    const consultaLojas = query(
+      collection(bridge.db, "lojas"),
+      where("ativo", "==", true)
+    );
+
+    lojasUnsub = onSnapshot(consultaLojas, snapshot => {
+      lojasAtivas = snapshot.docs.map(documento => ({
+        id: documento.id,
+        ...documento.data()
+      }));
+      publicarLojas();
+      primeiraLeituraResolve?.();
+      primeiraLeituraResolve = null;
+    }, erro => {
+      console.error("[Perto Lojas] Erro ao receber atualizações das lojas:", erro);
+      erroListener = true;
+      primeiraLeituraResolve?.();
+      primeiraLeituraResolve = null;
+      const resultados = document.getElementById("storesResults");
+      if (!carregada && resultados) {
+        resultados.innerHTML = '<div class="storeEmpty">Não foi possível carregar as lojas. Tente novamente.</div>';
       }
-    })();
+    });
 
-    return carregando;
+    const usuario = bridge.getCurrentUser?.() || bridge.auth.currentUser;
+    if (usuario) {
+      minhaLojaUnsub = onSnapshot(doc(bridge.db, "lojas", usuario.uid), snapshot => {
+        minhaLoja = snapshot.exists()
+          ? { id: snapshot.id, ...snapshot.data() }
+          : null;
+        publicarLojas();
+      }, erro => console.warn("[Perto Lojas] Não foi possível acompanhar sua loja:", erro));
+    }
+
+    return primeiraLeitura;
+  }
+
+  async function carregarVitrineLojas(forcarAtualizacao = false) {
+    const resultados = document.getElementById("storesResults");
+    if (!resultados) return;
+
+    if (forcarAtualizacao && erroListener) pararAtualizacoes();
+    if (carregada) {
+      publicarLojas();
+      return;
+    }
+
+    if (!lojasUnsub) {
+      resultados.innerHTML = '<div class="storeEmpty">Carregando lojas...</div>';
+    }
+    await iniciarAtualizacoes();
   }
 
   window.__pertoLojas = Object.freeze({
     carregarVitrineLojas,
+    pararAtualizacoes,
     getLojas: () => lojas.slice(),
     normalizarCidade
   });

@@ -3318,7 +3318,7 @@ Você será direcionado ao Mercado Pago para concluir o pagamento. O destaque se
 <!-- ================================================== -->
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, setPersistence, browserLocalPersistence, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, addDoc, collection, collectionGroup, query, orderBy, getDocs, where, serverTimestamp, deleteDoc, updateDoc, onSnapshot, limit, runTransaction } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {
   getStorage,
@@ -3336,6 +3336,9 @@ const $ = id => document.getElementById(id);
 const firebaseConfig={apiKey:"AIzaSyCchIeHvUILX9fiv99C6q_OQ2AiMIzVkwI",authDomain:"perto-65099.firebaseapp.com",projectId:"perto-65099",storageBucket:"perto-65099.firebasestorage.app",messagingSenderId:"659764302578",appId:"1:659764302578:web:3ea6f8fd718bf1842bf66b"};
 const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
+const authPersistenceReady = setPersistence(auth, browserLocalPersistence).catch(erro => {
+  console.warn("Não foi possível fixar a sessão neste navegador:", erro);
+});
 const db=getFirestore(app);
   // Acesso da vitrine pública ao Firebase
 window.__pertoHomeFirebase = {
@@ -3363,6 +3366,7 @@ let somNotificacaoAtivo = false;
 let browserNotificationRegistration = null;
 let notificationsCache = [];
 let chatUnreadUnsub = null;
+let productsUnsub = null;
 let chatMessageUnsubs = {}, chatAlertMessageUnsubs = {};
 try { somNotificacaoAtivo = localStorage.getItem("pertoSomNotificacao") === "true"; } catch (erro) { console.warn("Preferência de som indisponível:", erro); }
 // ================================================
@@ -4938,7 +4942,7 @@ async function loginUser(e){e.preventDefault();
 clearAuth();
 let email=$("loginEmail").value.trim(),password=$("loginPassword").value;
 if(!email||!password)return authMessage("Preencha e-mail e senha.");
-try{const credential=await signInWithEmailAndPassword(auth,email,password);
+try{await authPersistenceReady;const credential=await signInWithEmailAndPassword(auth,email,password);
 await enterApp(credential.user);
 toast("Login realizado!")}catch(error){console.error(error);
 let m="Não foi possível entrar.";
@@ -4975,7 +4979,7 @@ if(!name||!city||!email||!password)return authMessage("Preencha todos os campos 
 if(password.length<6)return authMessage("A senha precisa ter pelo menos 6 caracteres.");
 if(!terms)return authMessage("Leia e aceite os termos de uso, responsabilidade, segurança e privacidade.");
 if(!adult)return authMessage("Para criar uma conta, confirme que você tem 18 anos ou mais.");
-try{const c=await createUserWithEmailAndPassword(auth,email,password);
+try{await authPersistenceReady;const c=await createUserWithEmailAndPassword(auth,email,password);
 await setDoc(doc(db,"usuarios",c.user.uid),{uid:c.user.uid,nome:name,telefone:phone,cidade:city,email,termosAceitos:true,termosVersao:TERMOS_VERSAO,termosAceitosEm:serverTimestamp(),maiorDeIdadeConfirmado:true,criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()});
 await enterApp(c.user);
 toast("Conta criada com sucesso!")}catch(error){console.error(error);
@@ -4996,6 +5000,7 @@ $("btnGoogleLogin").onclick = async () => {
   googleLoginEmAndamento = true;
 
   try {
+    await authPersistenceReady;
     const resultado = await signInWithPopup(auth, googleProvider);
     const usuario = resultado.user;
     const perfilRef = doc(db, "usuarios", usuario.uid);
@@ -5549,7 +5554,7 @@ function watchUnreadMessages(uid) {
     updateProfile();
   });
   loadFavorites().catch(console.error);
-  loadProducts().catch(console.error);
+  loadProducts();
   carregarConfiguracaoPublicidade();
 }
 function limparListenersDaSessao(){
@@ -5561,6 +5566,8 @@ function limparListenersDaSessao(){
   if (modalPixAberto) {
     modalPixAberto.style.display = "none";
   }
+  if (productsUnsub) { productsUnsub(); productsUnsub = null; }
+  window.__pertoLojas?.pararAtualizacoes?.();
   if(notificationsUnsub){notificationsUnsub();notificationsUnsub=null;}
   if(realtimeAlertUnsub){realtimeAlertUnsub();realtimeAlertUnsub=null;}
   if(chatUnreadUnsub){chatUnreadUnsub();chatUnreadUnsub=null;}
@@ -5582,8 +5589,9 @@ allProducts=[];
 favorites.clear();
 showPage($("welcomePage"));
 toast("Você saiu da conta.")}catch(e){toast("Não foi possível sair.")}}
-onAuthStateChanged(auth,async u=>{
+onAuthStateChanged(auth, async u => {
   try{
+    await authPersistenceReady;
     if(u){
       if (googleLoginEmAndamento) return;
       await enterApp(u);
@@ -5669,12 +5677,20 @@ function isBoosted(p){let t=p.turbinadoAte?.toMillis?.()||new Date(p.turbinadoAt
 function productEmoji(c){return ({"Eletrônicos":"📱","Casa":"🏠","Ferramentas":"🔧","Veículos":"🚗","Bicicletas":"🚲","Roupas":"👕","Móveis":"🪑","Esportes":"⚽","Outros":"📦"})[c]||"📦"}
 function sortProducts(a,b){let ab=isBoosted(a),bb=isBoosted(b);if(ab!==bb)return bb-ab;return (b.criadoEm?.toMillis?.()||0)-(a.criadoEm?.toMillis?.()||0)}
 
-async function loadProducts(){try{let s=await getDocs(query(collection(db,"produtos"),orderBy("criadoEm","desc")));
-allProducts=s.docs.map(d=>({id:d.id,...d.data()})).sort(sortProducts)}catch(e){console.error(e);allProducts=[]}
-homeProductsVisible=20;
-renderHomeProducts();
-renderSearchProducts($("globalSearch").value);
-renderFavorites()}
+function atualizarExibicaoProdutos() {
+  renderHomeProducts();
+  renderSearchProducts($("globalSearch").value);
+  renderFavorites();
+}
+
+function loadProducts() {
+  if (productsUnsub) return;
+  const consulta = query(collection(db, "produtos"), orderBy("criadoEm", "desc"));
+  productsUnsub = onSnapshot(consulta, snapshot => {
+    allProducts = snapshot.docs.map(documento => ({ id: documento.id, ...documento.data() })).sort(sortProducts);
+    atualizarExibicaoProdutos();
+  }, erro => console.error("Erro ao receber atualizações dos anúncios:", erro));
+}
 function millisReel(valor){return valor?.toMillis?.()||new Date(valor||0).getTime()||0}
 // ==================================================
 // REELS DE VENDAS — cada vídeo fica vinculado a um anúncio ativo
