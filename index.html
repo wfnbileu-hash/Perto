@@ -4591,12 +4591,13 @@ async function abrirPixMensalidadeLojaAoEntrar(usuario) {
   verificandoPixMensalidadeLoja = true;
 
   try {
-    const mensalidadeSnap = await getDoc(
-      doc(db, "mensalidadesLojas", usuario.uid)
-    );
+    // Só é necessário consultar mensalidade para contas que possuem loja.
+    const lojaSnap = await getDoc(doc(db, "lojas", usuario.uid));
+    if (!lojaSnap.exists()) return;
+
+    const mensalidadeSnap = await getDoc(doc(db, "mensalidadesLojas", usuario.uid));
 
     if (!mensalidadeSnap.exists()) return;
-
     const mensalidade = mensalidadeSnap.data();
 
     const valorVencimento = mensalidade.mensalidadeVenceEm;
@@ -4629,10 +4630,11 @@ async function abrirPixMensalidadeLojaAoEntrar(usuario) {
     );
 
   } catch (erro) {
-    console.error(
-      "Erro ao verificar mensalidade da loja na entrada:",
-      erro
-    );
+    if (erro?.code === "permission-denied") {
+      console.warn("A verificação automática da mensalidade da loja foi ignorada: as regras do Firestore não permitem esta leitura para a conta.");
+    } else {
+      console.error("Erro ao verificar mensalidade da loja na entrada:", erro);
+    }
   } finally {
     verificandoPixMensalidadeLoja = false;
   }
@@ -5688,7 +5690,7 @@ function galleryHTML(p){
 }
 
 function openProduct(p) {
-  currentChatProduct = p;
+  // O estado do produto usado pelo chat pertence ao módulo de chat.
   const seller = p.vendedorId === currentUser?.uid;
   const produtoDeLoja = !!p.lojaId;
   let acoes = "";
