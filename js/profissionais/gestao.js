@@ -3,9 +3,9 @@
    Cadastro e gerenciamento pelo perfil do usuário
 ========================================================= */
 
+import { escapeHtml as escapar } from "../shared/utils.js";
 export function initGestaoProfissionais(bridge) {
   if (!bridge?.db || !bridge?.auth) return false;
-
   const perfil = document.getElementById("profilePage");
   const acoes = perfil?.querySelector(".profileActions");
 
@@ -42,13 +42,6 @@ export function initGestaoProfissionais(bridge) {
     else alert(mensagem);
   };
 
-  const escapar = valor => String(valor ?? "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[c]);
 
      function dataAprovacao(item) {
     const valor = item.aprovadoEm;

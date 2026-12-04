@@ -3,22 +3,11 @@
    Reutiliza o Firebase e as funções públicas já inicializadas pelo app.
 ========================================================= */
 
+import { escapeHtml as esc, formatMoney as money } from "../shared/utils.js";
 export function initPertoVitrines(firebaseBridge) {
   if (window.__pertoHomeShowcaseInstalled) return true;
   window.__pertoHomeShowcaseInstalled = true;
 
-  const esc = valor => String(valor ?? "").replace(/[&<>"']/g, caractere => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[caractere]);
-
-  const money = valor => Number(valor || 0).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL"
-  });
 
   const imgOf = produto =>
     (Array.isArray(produto.imagens) ? produto.imagens[0] : "") || produto.imagem || "";

@@ -3328,8 +3328,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 import { watchRealtimeAlerts } from "./js/notifications.js";
+import { escapeHtml as esc, formatMoney as money } from "./js/shared/utils.js";
+import { renderConversations as renderChatConversations } from "./js/chat.js";
+import { createReelsFeed } from "./js/reels.js";
 const $ = id => document.getElementById(id);
-
 // ==================================================
 // CONFIGURAÇÃO DO FIREBASE
 // ==================================================
@@ -3359,7 +3361,7 @@ const consultarEntregaMarketplaceFn=httpsCallable(functions, "consultarEntregaMa
 let storage=null,storageRef=null,uploadBytes=null,getDownloadURL=null;
 let currentUser=null,currentUserData=null,allProducts=[],favorites=new Set(),currentSlide=0,slideTimer=null,selectedImages=[],selectedProfessionalPhoto=null,currentConversationId=null,currentChatUnsub=null,currentChatData=null,currentChatProduct=null,currentOfferProduct=null,editingProductId=null,editingProductImages=[],currentProfessionalActive=true;
 let homeProductsVisible=20,homeProductsObserver=null;
-let reelsCache=[],reelsObserver=null,reelsProductsCache=[];
+let reelsCache=[],reelsProductsCache=[];
 let notificationsUnsub = null;
 let realtimeAlertUnsub = null;
 let somNotificacaoAtivo = false;
@@ -3762,8 +3764,6 @@ async function carregarTarifasAdmin() {
 // ==================================================
 // UTILITÁRIOS GERAIS E MENSAGENS
 // ==================================================
-const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
-const money=v=>Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const initials=n=>{let p=String(n||"?").trim().split(/\s+/);
 return ((p[0]?.[0]||"")+(p.length>1?p[p.length-1][0]:"")).toUpperCase()||"?"};
 
@@ -5706,150 +5706,9 @@ function obterYoutubeId(valor){
     return /^[A-Za-z0-9_-]{11}$/.test(id)?id:"";
   }catch{return ""}
 }
-function youtubeCommand(iframe,command){
-  if(!iframe?.contentWindow)return;
-  iframe.contentWindow.postMessage(JSON.stringify({event:"command",func:command,args:[]}),"https://www.youtube-nocookie.com");
-}
-function montarYoutubeFrame(card){
-  if(card.querySelector("iframe"))return;
-  const holder=card.querySelector(".reelYoutubeFrame");
-  const id=holder?.dataset.youtubeId;
-  if(!holder||!id)return;
-  const muted=card.dataset.reelMuted!=="false";
-  const params=new URLSearchParams({autoplay:"1",mute:muted?"1":"0",loop:"1",playlist:id,controls:"1",playsinline:"1",rel:"0",enablejsapi:"1",origin:location.origin});
-  const iframe=document.createElement("iframe");
-  iframe.src=`https://www.youtube-nocookie.com/embed/${id}?${params}`;
-  iframe.title="Vídeo de produto no YouTube";
-  iframe.allow="autoplay; encrypted-media; picture-in-picture; web-share";
-  iframe.referrerPolicy="strict-origin-when-cross-origin";
-  iframe.allowFullscreen=true;
-  iframe.loading="lazy";
-  iframe.className="reelVideo reelYoutubeEmbed";
-  holder.appendChild(iframe);
-}
-
+const reelsFeedRenderer = createReelsFeed({ escapeHtml: esc, formatMoney: money, getYoutubeId: obterYoutubeId, onReport: denunciarReel, onOpenProduct: abrirProdutoDoReel });
 function renderReels(){
-  const feed=$("reelsFeed");
-  if(!feed)return;
-
-  if(reelsObserver){
-    reelsObserver.disconnect();
-    reelsObserver=null;
-  }
-
-  const lista=reelsCache.filter(reel=>
-    reel.ativo===true&&
-    reel.statusModeracao!=="pendente"&&
-    reel.statusModeracao!=="bloqueado"&&
-    typeof reel.videoUrl==="string"&&
-    reel.videoUrl.startsWith("https://")
-  );
-
-  if(!lista.length){
-    feed.innerHTML='<div class="reelsEmpty"><div style="font-size:38px;margin-bottom:8px">🎬</div><strong>Ainda não há vídeos de produtos.</strong><div style="margin-top:6px">Seja o primeiro vendedor a mostrar um produto em ação.</div></div>';
-    return;
-  }
-
-  feed.innerHTML=lista.map(reel=>{
-    const produtoNome=reel.produtoNome||"Produto anunciado";
-    const preco=Number(reel.produtoPreco)||0;
-    const autor=reel.vendedorNome||"Vendedor do Perto";
-    const youtubeId=obterYoutubeId(reel.videoUrl);
-
-    const player=youtubeId
-      ?`<div class="reelYoutubeFrame" data-youtube-id="${esc(youtubeId)}"></div>`
-      :`<video class="reelVideo" src="${esc(reel.videoUrl)}" playsinline muted loop preload="none" aria-label="Vídeo de ${esc(produtoNome)}"></video>`;
-
-    return `
-      <article class="reelCard" data-reel-id="${esc(reel.id)}" data-reel-muted="true">
-        ${player}
-        <div class="reelShade"></div>
-        <div class="reelTop">
-          <span>🎬 ${esc(autor)}</span>
-          <div style="display:flex;gap:7px">
-            <button type="button" class="reelReportBtn" data-report-reel="${esc(reel.id)}" aria-label="Denunciar este Reel" title="Denunciar">⚑ Denunciar</button>
-            <button type="button" class="reelMuteBtn" aria-label="Ativar ou desativar áudio">🔇</button>
-          </div>
-        </div>
-        <div class="reelBottom">
-          ${reel.legenda?`<p class="reelCaption">${esc(reel.legenda)}</p>`:""}
-          <div class="reelProduct">
-            <div class="reelProductInfo">
-              <strong>${esc(produtoNome)}</strong>
-              <span>${money(preco)}</span>
-            </div>
-             <button type="button" class="reelBuyBtn" data-reel-product="${esc(reel.produtoId||"")}" data-reel-collection="${esc(reel.produtoColecao||"produtos")}">Ver produto</button>
-          </div>
-        </div>
-      </article>
-    `;
-  }).join("");
-
-  feed.querySelectorAll("video.reelVideo").forEach(video=>{
-    video.addEventListener("click",()=>{
-      if(video.paused)video.play().catch(()=>{});
-      else video.pause();
-    });
-  });
-
-  feed.querySelectorAll(".reelReportBtn").forEach(botao=>{
-    botao.addEventListener("click",()=>{
-      denunciarReel(botao.dataset.reportReel);
-    });
-  });
-
-  feed.querySelectorAll(".reelMuteBtn").forEach(botao=>{
-    botao.addEventListener("click",()=>{
-      const card=botao.closest(".reelCard");
-      const video=card?.querySelector("video.reelVideo");
-      const iframe=card?.querySelector("iframe.reelVideo");
-
-      if(!card)return;
-
-      const muted=card.dataset.reelMuted!=="false";
-      card.dataset.reelMuted=muted?"false":"true";
-
-      if(video){
-        video.muted=!video.muted;
-        botao.textContent=video.muted?"🔇":"🔊";
-      }else if(iframe){
-        youtubeCommand(iframe,muted?"unMute":"mute");
-        botao.textContent=muted?"🔊":"🔇";
-      }
-    });
-  });
-
-  feed.querySelectorAll("[data-reel-product]").forEach(botao=>{
-    botao.addEventListener("click",()=>{
-       abrirProdutoDoReel(botao.dataset.reelProduct,botao.dataset.reelCollection);
-    });
-  });
-
-  if("IntersectionObserver" in window){
-    reelsObserver=new IntersectionObserver(entries=>{
-      entries.forEach(entry=>{
-        const card=entry.target;
-        const video=card.querySelector("video.reelVideo");
-        const iframe=card.querySelector("iframe.reelVideo");
-
-        if(entry.isIntersecting&&entry.intersectionRatio>=.65){
-          if(card.querySelector(".reelYoutubeFrame"))montarYoutubeFrame(card);
-          if(video)video.play().catch(()=>{});
-          if(iframe)youtubeCommand(iframe,"playVideo");
-        }else{
-          if(video)video.pause();
-          if(iframe)youtubeCommand(iframe,"pauseVideo");
-        }
-      });
-    },{
-      root:feed,
-      threshold:[.2,.65,.9]
-    });
-
-    feed.querySelectorAll(".reelCard").forEach(card=>{
-      reelsObserver.observe(card);
-    });
-  }
+  reelsFeedRenderer.render(reelsCache);
 }async function denunciarReel(reelId){if(!currentUser)return showAuth("login");const reel=reelsCache.find(item=>item.id===reelId);if(!reel)return toast("Este Reel não está mais disponível.");if(reel.vendedorId===currentUser.uid)return toast("Você não pode denunciar seu próprio Reel.");const motivo=prompt("Por que deseja denunciar este vídeo? Informe o motivo (ex.: conteúdo impróprio, fraude ou direitos autorais):");if(motivo===null)return;if(!motivo.trim())return toast("Descreva o motivo da denúncia.");try{await addDoc(collection(db,"denunciasReels"),{reelId,vendedorId:reel.vendedorId||"",denuncianteId:currentUser.uid,motivo:motivo.trim().slice(0,500),status:"pendente",criadoEm:serverTimestamp()});toast("Denúncia enviada. A equipe do Perto vai analisar.")}catch(erro){console.error("Erro ao denunciar Reel:",erro);toast("Não foi possível enviar a denúncia. Tente novamente.")}}
 
 async function carregarReelsAdmin(){if(!currentUser||currentUser.uid!==ADMIN_UID){toast("Acesso restrito ao administrador.");return}const area=$("adminReelsList");if(!area)return;area.textContent="Carregando Reels e denúncias...";try{const [snapshotReels,snapshotDenuncias]=await Promise.all([getDocs(query(collection(db,"reels"),orderBy("criadoEm","desc"),limit(100))),getDocs(query(collection(db,"denunciasReels"),orderBy("criadoEm","desc"),limit(300)))]);const reels=snapshotReels.docs.map(d=>({id:d.id,...d.data()})),denuncias=snapshotDenuncias.docs.map(d=>({id:d.id,...d.data()})),porReel=new Map();denuncias.forEach(denuncia=>{if(!porReel.has(denuncia.reelId))porReel.set(denuncia.reelId,[]);porReel.get(denuncia.reelId).push(denuncia)});reels.sort((a,b)=>{const aReportado=porReel.has(a.id),bReportado=porReel.has(b.id);if(aReportado!==bReportado)return bReportado-aReportado;return millisReel(b.criadoEm)-millisReel(a.criadoEm)});if(!reels.length){area.textContent="Não há Reels para revisar.";return}area.innerHTML=reels.map(reel=>{const reports=porReel.get(reel.id)||[],estado=reel.statusModeracao||((reel.ativo===true)?"liberado":"pendente"),youtubeId=obterYoutubeId(reel.videoUrl||""),preview=youtubeId?`<a href="https://www.youtube.com/watch?v=${esc(youtubeId)}" target="_blank" rel="noopener noreferrer">Abrir vídeo no YouTube ↗</a>`:`<video src="${esc(reel.videoUrl||"")}" controls playsinline preload="metadata" style="width:100%;max-height:320px;background:#111;border-radius:10px"></video>`;return `<article class="adminStoreRow"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><strong>${esc(reel.produtoNome||"Reel sem produto")}</strong><span style="font-size:11px;font-weight:800;color:${estado==="liberado"?"#166534":"#991b1b"}">${esc(estado.toUpperCase())}</span></div><p style="font-size:12px;color:#64748b;margin:6px 0">Vendedor: ${esc(reel.vendedorNome||reel.vendedorId||"não informado")} · ${reports.length} denúncia(s)</p>${reel.legenda?`<p style="font-size:13px;margin:7px 0">${esc(reel.legenda)}</p>`:""}<div style="margin:9px 0">${preview}</div>${reports.length?`<div style="padding:10px;border-radius:10px;background:#fff7ed;margin:8px 0"><strong>Denúncias recebidas</strong>${reports.map((denuncia,index)=>`<p style="font-size:12px;margin-top:6px"><b>${index+1}.</b> ${esc(denuncia.motivo||"Sem motivo informado")} <span style="color:#64748b">(usuário ${esc(denuncia.denuncianteId||"não identificado")})</span></p>`).join("")}</div>`:"<p style=\"font-size:12px;color:#64748b\">Sem denúncias registradas.</p>"}<div class="adminStoreActions"><button type="button" class="btnSmallGreen" data-admin-reel-action="liberar" data-admin-reel="${esc(reel.id)}">✅ Liberar vídeo</button><button type="button" class="btnSmallDanger" data-admin-reel-action="bloquear" data-admin-reel="${esc(reel.id)}">⛔ Bloquear vídeo</button><button type="button" class="btnSmallDanger" data-admin-reel-action="excluir" data-admin-reel="${esc(reel.id)}">🗑️ Excluir vídeo</button></div></article>`}).join("");area.querySelectorAll("[data-admin-reel]").forEach(botao => botao.addEventListener("click", () => {
@@ -6386,23 +6245,33 @@ async function limparConversasUsuario(){
     botao.textContent="🧹 Limpar todas as conversas";
   }
 }
-function renderConversations(list){let c=$("chatList");
-c.innerHTML="";
-let unique=[...new Map(list.map(x=>[x.id,x])).values()].sort((a,b)=>(b.atualizadoEm?.toMillis?.()||0)-(a.atualizadoEm?.toMillis?.()||0));
-if(!unique.length){c.innerHTML='<div class="emptyState"><div class="emptyIcon">💬</div><strong>Nenhuma conversa ainda.</strong><div style="margin-top:5px">Abra um anúncio e fale com o vendedor.</div></div>';
-return}unique.forEach(x=>{let b=document.createElement("button");b.className="profileAction";b.style.cssText="width:100%;margin-bottom:10px;text-align:left";let other=x.compradorId===currentUser.uid?"Vendedor":"Comprador";b.innerHTML=`💬 <strong>${esc(x.produtoNome||"Anúncio")}</strong><br><span style="font-size:12px;color:#6b7280">${other} · ${esc(x.ultimaMensagem||"Nova conversa")}</span>`;b.onclick=async()=>{currentConversationId=x.id;currentChatProduct=allProducts.find(p=>p.id===x.produtoId)||{id:x.produtoId,nome:x.produtoNome,preco:x.produtoPreco,vendedorId:x.vendedorId};openChatModal()};c.appendChild(b)})}
+function renderConversations(list) {
+  renderChatConversations({
+    container: $("chatList"),
+    conversations: list,
+    user: currentUser,
+    onSelect: conversa => {
+      currentConversationId = conversa.id;
+      currentChatProduct = allProducts.find(produto => produto.id === conversa.produtoId) || {
+        id: conversa.produtoId,
+        nome: conversa.produtoNome,
+        preco: conversa.produtoPreco,
+        vendedorId: conversa.vendedorId
+      };
+      openChatModal();
+    }
+  });
+}
+function openOffer(p = currentChatProduct) {
+  if (!p) return;
+  if (p.vendedorId === currentUser?.uid) return toast("Você é o vendedor deste anúncio.");
+  currentOfferProduct = p;
+  $("offerContext").textContent = `${p.nome} · preço anunciado ${money(p.preco)}`;
+  $("offerValue").value = "";
+  $("offerValue").max = String(Math.max(1, Number(p.preco || 0) * 10));
+  $("offerModal").classList.add("open");
+}
 
-function openOffer(p=currentChatProduct){if(!p)return;
-if(p.vendedorId===currentUser?.uid)return toast("Você é o vendedor deste anúncio.");
-currentOfferProduct=p;
-$("offerContext").textContent=`${p.nome} · preço anunciado ${money(p.preco)}`;
-$("offerValue").value="";
-$("offerValue").max=String(Math.max(1,Number(p.preco||0)*10));
-$("offerModal").classList.add("open")}
-
-
-// ==================================================
-// OFERTAS ENTRE COMPRADOR E VENDEDOR
 // ==================================================
 async function loadConversationOffers(){let c=$("sellerOfferActions");
 if(!c||!currentConversationId||!currentUser)return;

@@ -4,13 +4,8 @@
  * Escritas de agendamentos e bloqueios são feitas exclusivamente por Callable Functions.
  */
 
+import { escapeHtml as escapar } from "../shared/utils.js";
 const STATUS_FINAIS = new Set(["cancelado", "recusado", "concluido", "expirado"]);
-
-function escapar(valor) {
-  return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[caractere]);
-}
 
 function dataLocalISO(data = new Date()) {
   const ano = data.getFullYear();

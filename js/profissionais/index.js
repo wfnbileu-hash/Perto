@@ -3,9 +3,9 @@
    Marketplace público de beleza e cuidados pessoais
 ========================================================= */
 
+import { escapeHtml as escapar } from "../shared/utils.js";
 import { initGestaoProfissionais } from "./gestao.js";
 import { montarAgendamentoCliente } from "./agendamentos.js";
-
 export function initPertoProfissionais(bridge) {
   if (!bridge || !bridge.db || !bridge.auth) {
     console.error("[Perto Profissionais] Ponte Firebase indisponível.");
@@ -383,15 +383,6 @@ export function initPertoProfissionais(bridge) {
   let categoriaAtual = "todos";
   let termoBusca = "";
 
-  const escapar = valor => {
-    return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    })[caractere]);
-  };
 
   const normalizar = valor => {
     return String(valor ?? "")
