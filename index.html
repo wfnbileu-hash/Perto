@@ -9124,6 +9124,153 @@ if (servicesPage && ! $("servicesMenu")) {
   const painelMeusPedidos = document.createElement("div");
   painelMeusPedidos.id = "myServiceRequestsPanel";
   painelMeusPedidos.style.display = "none";
+  
+  
+
+// PAINEL DE CORRIDAS URBANAS
+const painelCorridas = document.createElement("div");
+painelCorridas.id = "pertoCorridasPanel";
+painelCorridas.className = "serviceCard";
+painelCorridas.style.display = "none";
+
+painelCorridas.innerHTML = `
+  <h2>🚗 Solicitar corrida urbana</h2>
+  <p>Informe os locais de saída e destino.</p>
+
+  <form id="pertoCorridaForm">
+
+    <div class="formGroup">
+      <label for="corridaCidadeOrigem">Cidade de origem *</label>
+      <input id="corridaCidadeOrigem" required maxlength="100"
+        placeholder="Cidade de saída">
+    </div>
+
+    <div class="formGroup">
+      <label for="corridaOrigem">Local de partida *</label>
+      <input id="corridaOrigem" required maxlength="300"
+        placeholder="Rua, número e bairro">
+    </div>
+
+    <div class="formGroup">
+      <label for="corridaCidadeDestino">Cidade de destino *</label>
+      <input id="corridaCidadeDestino" required maxlength="100"
+        placeholder="Cidade de chegada">
+    </div>
+
+    <div class="formGroup">
+      <label for="corridaDestino">Local de destino *</label>
+      <input id="corridaDestino" required maxlength="300"
+        placeholder="Rua, número e bairro">
+    </div>
+
+    <div class="formGroup">
+      <label for="corridaPassageiros">Quantidade de passageiros *</label>
+      <select id="corridaPassageiros" required>
+        <option value="1">1 passageiro</option>
+        <option value="2">2 passageiros</option>
+        <option value="3">3 passageiros</option>
+        <option value="4">4 passageiros</option>
+      </select>
+    </div>
+
+    <div class="formGroup">
+      <label for="corridaContato">Telefone para contato *</label>
+      <input id="corridaContato" type="tel" required maxlength="20"
+        placeholder="(DDD) telefone">
+    </div>
+
+    <button type="submit" class="btn btnPrimary"
+      style="width:100%">Continuar</button>
+
+  </form>
+`;
+
+// PREENCHER CIDADES PELO PERFIL DO USUÁRIO
+function preencherCidadesTransporte() {
+  const cidadePerfil = String(currentUserData?.cidade || "").trim();
+
+  const camposCidade = [
+    "corridaCidadeOrigem",
+    "freteCidadeOrigem"
+  ];
+
+  camposCidade.forEach(id => {
+    const campo = document.getElementById(id);
+
+    if (campo && !campo.value.trim()) {
+      campo.value = cidadePerfil;
+    }
+  });
+}
+
+
+
+ // PAINEL DE FRETES GERAIS
+const painelFretes = document.createElement("div");
+painelFretes.id = "pertoFretesPanel";
+painelFretes.className = "serviceCard";
+painelFretes.style.display = "none";
+
+painelFretes.innerHTML = `
+  <h2>🚚 Solicitar frete</h2>
+  <p>Conte o que precisa transportar.</p>
+
+  <form id="pertoFreteForm">
+
+    <div class="formGroup">
+      <label for="freteCidadeOrigem">Cidade de coleta *</label>
+      <input id="freteCidadeOrigem" required maxlength="100"
+        placeholder="Cidade de retirada">
+    </div>
+
+    <div class="formGroup">
+      <label for="freteOrigem">Local de coleta *</label>
+      <input id="freteOrigem" required maxlength="300"
+        placeholder="Rua, número e bairro">
+    </div>
+
+    <div class="formGroup">
+      <label for="freteCidadeDestino">Cidade de entrega *</label>
+      <input id="freteCidadeDestino" required maxlength="100"
+        placeholder="Cidade de destino">
+    </div>
+
+    <div class="formGroup">
+      <label for="freteDestino">Local de entrega *</label>
+      <input id="freteDestino" required maxlength="300"
+        placeholder="Rua, número e bairro">
+    </div>
+
+    <div class="formGroup">
+      <label for="freteDescricao">O que será transportado? *</label>
+      <textarea id="freteDescricao" required maxlength="1000"
+        placeholder="Ex.: sofá, geladeira, mercadorias..."></textarea>
+    </div>
+
+    <div class="formGroup">
+      <label for="freteVeiculo">Tipo de veículo *</label>
+      <select id="freteVeiculo" required>
+        <option value="">Selecione</option>
+        <option value="moto">Moto</option>
+        <option value="carro">Carro</option>
+        <option value="utilitario">Fiorino / Utilitário</option>
+        <option value="van">Van de carga</option>
+        <option value="caminhao">Caminhão</option>
+      </select>
+    </div>
+
+    <div class="formGroup">
+      <label for="freteContato">Telefone para contato *</label>
+      <input id="freteContato" type="tel" required maxlength="20"
+        placeholder="(DDD) telefone">
+    </div>
+
+    <button type="submit" class="btn btnPrimary"
+      style="width:100%">Continuar</button>
+
+  </form>
+`;
+
 
   const voltar = (painel) => {
     const btn = document.createElement("button");
@@ -9160,63 +9307,45 @@ if (servicesPage && ! $("servicesMenu")) {
     subtitulo.className = "sectionSubtitle";
   subtitulo.textContent =
   "Encontre profissionais para tarefas e pedidos ou divulgue seus serviços na sua região.";
-    menu.append(
-      criarOpcao(
-        "🔎",
-        "Encontrar profissionais",
-        "Busque por categoria e cidade.",
-        () => {
-          abrirPainel(painelProfissionais);
-          $("professionalSearchResults").replaceChildren();
-        }
-      ),
-      criarOpcao(
-        "📋",
-        "Encontrar pedidos",
-        "Veja quem precisa de um serviço.",
-        () => abrirPainel(painelPedidos)
-      ),
-  criarOpcao(
-  "🧰",
-  "Sou profissional",
-  "Cadastre ou gerencie seu perfil.",
-  () => cardProfissional.querySelector("#serviceProfessionalBtn").click()
-      ),
-      criarOpcao(
-        "📝",
-        "Meus pedidos",
-        "Publique e consulte suas solicitações.",
-        () => {
-          abrirPainel(painelMeusPedidos);
-          carregarMeusPedidos();
-        }
-      )
-    );
+// OPÇÕES DO MENU DE SERVIÇOS
+menu.append(
+  criarOpcao("🔎", "Encontrar profissionais", "Busque por categoria e cidade.", () => { abrirPainel(painelProfissionais); $("professionalSearchResults").replaceChildren(); }),
+  criarOpcao("📋", "Encontrar pedidos", "Veja quem precisa de um serviço.", () => abrirPainel(painelPedidos)),
+  criarOpcao("🧰", "Sou profissional", "Cadastre ou gerencie seu perfil.", () => cardProfissional.querySelector("#serviceProfessionalBtn").click()),
+  criarOpcao("📝", "Meus pedidos", "Publique e consulte suas solicitações.", () => { abrirPainel(painelMeusPedidos); carregarMeusPedidos(); }),
+  criarOpcao("🚗", "Corridas urbanas", "Chame um carro para se deslocar pela cidade.", () => { preencherCidadesTransporte(); abrirPainel(painelCorridas); }),
+  criarOpcao("🚚", "Fretes em geral", "Solicite um veículo para transportar seus objetos.", () => { preencherCidadesTransporte(); abrirPainel(painelFretes); })
+);
 
-    cardProfissional.remove();
-    cardBuscarProfissional.remove();
+cardProfissional.remove();
+cardBuscarProfissional.remove();
 
-    painelProfissionais.style.display = "none";
-    painelProfissionais.style.marginTop = "16px";
+painelProfissionais.style.display = "none";
+painelProfissionais.style.marginTop = "16px";
 
-    painelPedidos.appendChild(cardPedidos);
-    painelPedidos.style.marginTop = "16px";
+painelPedidos.appendChild(cardPedidos);
+painelPedidos.style.marginTop = "16px";
 
-    painelMeusPedidos.appendChild(cardPublicarPedido);
-    painelMeusPedidos.style.marginTop = "16px";
+painelMeusPedidos.appendChild(cardPublicarPedido);
+painelMeusPedidos.style.marginTop = "16px";
 
-    voltar(painelProfissionais);
-    voltar(painelPedidos);
-    voltar(painelMeusPedidos);
+voltar(painelProfissionais);
+voltar(painelPedidos);
+voltar(painelMeusPedidos);
+voltar(painelCorridas);
+voltar(painelFretes);
 
-    servicesPage.append(
+servicesPage.append(
   titulo,
   subtitulo,
   menu,
   painelProfissionais,
   painelPedidos,
-  painelMeusPedidos
+  painelMeusPedidos,
+  painelCorridas,
+  painelFretes
 );
+
 
     const botaoSolicitarServico = $("serviceRequestBtn");
 
