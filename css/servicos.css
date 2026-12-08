@@ -1,5 +1,5 @@
 /* =========================================================
-   PERTO SERVIÇOS — estilos do menu e áreas agregadas
+   PERTO SERVIÇOS — menu, formulários e painéis
 ========================================================= */
 
 #servicesPage {
@@ -82,6 +82,168 @@
   font-weight: 800;
 }
 
+/* Formulários de corrida e frete */
+#pertoCorridasPanel,
+#pertoFretesPanel {
+  max-width: 720px;
+  margin: 14px auto 20px;
+  padding: clamp(18px, 4vw, 30px);
+  border: 1px solid #dbeafe;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at top right, rgba(219, 234, 254, .72), transparent 48%),
+    linear-gradient(155deg, #fff 0%, #f8fbff 100%);
+  box-shadow: 0 12px 34px rgba(15, 23, 42, .08);
+}
+
+#pertoCorridasPanel > .serviceTransportTitle,
+#pertoFretesPanel > .serviceTransportTitle {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 16px 0 0;
+  color: #0f172a;
+  font-size: clamp(22px, 5vw, 28px);
+  font-weight: 900;
+  letter-spacing: -.7px;
+  line-height: 1.15;
+}
+
+#pertoCorridasPanel > .serviceTransportTitle::before,
+#pertoFretesPanel > .serviceTransportTitle::before {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  border-radius: 16px;
+  background: #dbeafe;
+  font-size: 25px;
+}
+
+#pertoCorridasPanel > .serviceTransportTitle::before {
+  content: "🚗";
+}
+
+#pertoFretesPanel > .serviceTransportTitle::before {
+  content: "🚚";
+}
+
+#pertoCorridasPanel > .serviceTransportDescription,
+#pertoFretesPanel > .serviceTransportDescription {
+  margin: 10px 0 20px;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+#pertoCorridasPanel > .serviceTransportForm,
+#pertoFretesPanel > .serviceTransportForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 14px !important;
+  margin-top: 0 !important;
+}
+
+.serviceTransportField {
+  display: grid;
+  min-width: 0;
+  gap: 7px !important;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 750 !important;
+}
+
+.serviceTransportControl {
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 12px 13px !important;
+  border: 1px solid #dbe2ea !important;
+  border-radius: 13px !important;
+  outline: none;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .025);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.serviceTransportControl:focus {
+  border-color: #0f766e !important;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, .13);
+}
+
+.serviceTransportButton {
+  width: 100%;
+  min-height: 50px;
+  grid-column: 1 / -1;
+  border-radius: 14px !important;
+  font-size: 15px;
+  font-weight: 850;
+}
+
+.serviceTransportButton-estimate {
+  border: 1px solid #cbd5e1 !important;
+  background: #fff !important;
+  color: #0f172a !important;
+}
+
+.serviceTransportButton-estimate:hover {
+  border-color: #0f766e !important;
+  background: #f0fdfa !important;
+}
+
+.serviceTransportButton-confirm {
+  box-shadow: 0 7px 18px rgba(15, 118, 110, .2);
+}
+
+.serviceTransportButton:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+.serviceTransportEstimate {
+  grid-column: 1 / -1;
+  padding: 17px !important;
+  border: 1px solid #a7f3d0;
+  border-radius: 16px !important;
+  background: linear-gradient(145deg, #ecfdf5, #f0fdfa);
+  color: #14532d;
+  line-height: 1.5;
+}
+
+.serviceTransportEstimate strong {
+  display: block;
+  margin-bottom: 7px;
+  color: #065f46;
+  font-size: 20px;
+}
+
+.serviceTransportEstimate p {
+  margin: 4px 0;
+  color: #166534;
+  font-size: 13px;
+}
+
+.serviceTransportEstimate small {
+  display: block;
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.serviceTransportMessage {
+  grid-column: 1 / -1;
+  min-height: 1.4em;
+  margin: 0 !important;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 @media (min-width: 700px) {
   #servicesMenu {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -97,6 +259,27 @@
   }
 }
 
+@media (max-width: 520px) {
+  #pertoCorridasPanel,
+  #pertoFretesPanel {
+    width: auto;
+    margin: 10px 0 18px;
+    padding: 17px;
+    border-radius: 19px;
+  }
+
+  #pertoCorridasPanel > .serviceTransportForm,
+  #pertoFretesPanel > .serviceTransportForm {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px !important;
+  }
+
+  #pertoCorridasPanel > .serviceTransportTitle,
+  #pertoFretesPanel > .serviceTransportTitle {
+    font-size: 22px;
+  }
+}
+
 @media (max-width: 360px) {
   #servicesMenu {
     gap: 9px !important;
@@ -106,3 +289,4 @@
     font-size: 15px;
   }
 }
+#servicesPage .serviceTransportBack { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; margin-bottom: 16px; padding: 0 14px; border: 1px solid #dbe2ea; border-radius: 12px; background: #fff; color: #334155; font-weight: 800; cursor: pointer; }

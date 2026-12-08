@@ -9280,21 +9280,21 @@ painelFretes.innerHTML = `
     const corrida = tipo === "corrida";
 
     const titulo = document.createElement("h3");
+    titulo.className = "serviceTransportTitle";
     titulo.textContent = corrida ? "Solicitar corrida urbana" : "Solicitar frete";
 
     const descricao = document.createElement("p");
-    descricao.textContent = corrida
-      ? "Informe os endereços para calcular o valor da sua corrida."
-      : "Informe os endereços e os detalhes da carga para calcular o frete.";
+    descricao.className = "serviceTransportDescription";
+    descricao.textContent = corrida ? "Informe os endereços para calcular o valor da sua corrida." : "Informe os endereços e os detalhes da carga para calcular o frete.";
 
     const formulario = document.createElement("div");
-    formulario.style.display = "grid";
+    formulario.className = "serviceTransportForm";
     formulario.style.gap = "12px";
     formulario.style.marginTop = "14px";
 
     const criarCampo = (rotulo, valor, tipoCampo = "text") => {
       const grupo = document.createElement("label");
-      grupo.style.display = "grid";
+      grupo.className = "serviceTransportField";
       grupo.style.gap = "6px";
       grupo.style.fontWeight = "600";
 
@@ -9302,9 +9302,8 @@ painelFretes.innerHTML = `
       texto.textContent = rotulo;
 
       const campo = document.createElement("input");
-      campo.type = tipoCampo;
-      campo.value = valor || "";
-      campo.required = true;
+      campo.className = "serviceTransportControl";
+      campo.type = tipoCampo; campo.value = valor || ""; campo.required = true;
       campo.style.width = "100%";
       campo.style.boxSizing = "border-box";
       campo.style.padding = "12px";
@@ -9315,20 +9314,16 @@ painelFretes.innerHTML = `
       return campo;
     };
 
-    const criarSelect = (rotulo, opcoes) => {
-      const grupo = document.createElement("label");
+    const criarSelect = (rotulo, opcoes) => { const grupo = document.createElement("label"); grupo.className = "serviceTransportField";
       grupo.style.display = "grid";
       grupo.style.gap = "6px";
-      grupo.style.fontWeight = "600";
 
       const texto = document.createElement("span");
       texto.textContent = rotulo;
 
       const campo = document.createElement("select");
-      campo.style.width = "100%";
-      campo.style.boxSizing = "border-box";
-      campo.style.padding = "12px";
-      campo.style.borderRadius = "10px";
+      campo.className = "serviceTransportControl";
+      campo.required = true; campo.style.width = "100%"; campo.style.boxSizing = "border-box"; campo.style.padding = "12px";
 
       opcoes.forEach(([valor, nome]) => {
         const opcao = document.createElement("option");
@@ -9380,25 +9375,24 @@ painelFretes.innerHTML = `
 
     const botaoEstimar = document.createElement("button");
     botaoEstimar.type = "button";
-    botaoEstimar.className = "btn";
+    botaoEstimar.className = "btn serviceTransportButton serviceTransportButton-estimate";
     botaoEstimar.textContent = "Calcular estimativa";
 
     const resultado = document.createElement("div");
+    resultado.className = "serviceTransportEstimate";
     resultado.style.display = "none";
-    resultado.style.padding = "14px";
     resultado.style.marginTop = "8px";
     resultado.style.borderRadius = "10px";
 
     const botaoConfirmar = document.createElement("button");
     botaoConfirmar.type = "button";
-    botaoConfirmar.className = "btn";
+    botaoConfirmar.className = "btn btnPrimary serviceTransportButton serviceTransportButton-confirm";
     botaoConfirmar.textContent = "Confirmar solicitação";
     botaoConfirmar.style.display = "none";
 
     const mensagem = document.createElement("p");
+    mensagem.className = "serviceTransportMessage";
     mensagem.setAttribute("role", "status");
-    mensagem.style.marginTop = "10px";
-
     formulario.append(
       botaoEstimar,
       resultado,
@@ -9406,7 +9400,7 @@ painelFretes.innerHTML = `
       mensagem
     );
 
-    painel.append(titulo, descricao, formulario);
+    const botaoVoltar = document.createElement("button"); botaoVoltar.type = "button"; botaoVoltar.className = "btn serviceTransportBack"; botaoVoltar.textContent = "← Voltar para Serviços"; botaoVoltar.addEventListener("click", () => { painel.style.display = "none"; menu.style.display = "grid"; menu.scrollIntoView({ behavior: "smooth", block: "start" }); }); painel.append(botaoVoltar, titulo, descricao, formulario);
 
     let enviando = false;
     let solicitado = false;
@@ -9661,8 +9655,6 @@ painelMeusPedidos.style.marginTop = "16px";
 voltar(painelProfissionais);
 voltar(painelPedidos);
 voltar(painelMeusPedidos);
-voltar(painelCorridas);
-voltar(painelFretes);
 
 servicesPage.append(
   titulo,
