@@ -9788,6 +9788,12 @@ import("./js/lojas/index.js")
     if (!inicializado) console.error("[Perto Lojas] Inicialização não concluída.");
   })
   .catch(erro => console.error("[Perto Lojas] Falha ao importar módulo:", erro));
+import("./js/servicos/index.js")
+  .then(({ initPertoServicos }) => {
+    const inicializado = initPertoServicos(window.__pertoProfissionais);
+    if (!inicializado) console.error("[Perto Serviços] Inicialização não concluída.");
+  })
+  .catch(erro => console.error("[Perto Serviços] Falha ao importar módulo:", erro));
 window.__pertoVitrineLojaReady=import("./js/vitrines/loja-publica.js").then(({initPertoVitrineLoja})=>initPertoVitrineLoja({db,doc,getDoc,collection,query,where,getDocs,getStore:lojaId=>lojasVitrine.find(loja=>loja.id===lojaId),addStore:loja=>{if(!lojasVitrine.some(item=>item.id===loja.id))lojasVitrine.push(loja)},setSelectedStoreId:lojaId=>{lojaSelecionadaId=lojaId},getSelectedStoreId:()=>lojaSelecionadaId,renderCart:renderCarrinhoLoja,addToCart:adicionarAoCarrinhoLoja,openProduct,navigate:showInternalPage,toast,money})).catch(erro=>{console.error("[Perto Vitrine Loja] Falha ao inicializar:",erro);throw erro});renderFavorites();
     
 </script>

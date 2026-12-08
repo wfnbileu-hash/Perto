@@ -1,0 +1,108 @@
+/* =========================================================
+   PERTO SERVIÇOS — estilos do menu e áreas agregadas
+========================================================= */
+
+#servicesPage {
+  --services-accent: #0f766e;
+}
+
+#servicesMenu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px !important;
+  margin-top: 18px !important;
+}
+
+#servicesMenu > .servicesGroupHeading {
+  grid-column: 1 / -1;
+  margin: 14px 2px 0;
+  padding: 0 2px 2px;
+}
+
+#servicesMenu > .servicesGroupHeading:first-child {
+  margin-top: 0;
+}
+
+.servicesGroupHeading h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: -.35px;
+}
+
+.servicesGroupHeading p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+#servicesMenu > .servicesHubCard {
+  min-width: 0;
+}
+
+#servicesMenu > .servicesHubCard-descobrir {
+  border-color: #ccece5 !important;
+  background: linear-gradient(150deg, #fff 0%, #f0fdfa 100%);
+}
+
+#servicesMenu > .servicesHubCard-gerenciar {
+  border-color: #f1dfb7 !important;
+  background: linear-gradient(150deg, #fff 0%, #fffbeb 100%);
+}
+
+#servicesMenu > .servicesHubCard-mobilidade {
+  border-color: #dbeafe !important;
+  background: linear-gradient(150deg, #fff 0%, #eff6ff 100%);
+}
+
+#servicesMenu > .servicesHubCard-descobrir .serviceIcon {
+  background: #dff7f0;
+}
+
+#servicesMenu > .servicesHubCard-gerenciar .serviceIcon {
+  background: #fff0c7;
+}
+
+#servicesMenu > .servicesHubCard-mobilidade .serviceIcon {
+  background: #dbeafe;
+}
+
+#servicesPage [id$="Panel"]:not([hidden]) {
+  scroll-margin-top: 125px;
+}
+
+#servicesPage [id$="Panel"] > .btn:first-child {
+  min-height: 42px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  color: #334155;
+  font-weight: 800;
+}
+
+@media (min-width: 700px) {
+  #servicesMenu {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px !important;
+  }
+
+  #servicesMenu > .servicesGroupHeading {
+    margin-top: 20px;
+  }
+
+  #servicesMenu > .servicesHubCard {
+    min-height: 180px;
+  }
+}
+
+@media (max-width: 360px) {
+  #servicesMenu {
+    gap: 9px !important;
+  }
+
+  .servicesGroupHeading h2 {
+    font-size: 15px;
+  }
+}
