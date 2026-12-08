@@ -3393,6 +3393,8 @@ const functions=getFunctions(app, "southamerica-east1");
 const solicitarEntregaMarketplaceFn=httpsCallable(functions, "solicitarEntregaMarketplace");
 const calcularFreteMarketplaceFn=httpsCallable(functions, "calcularFreteMarketplace");
 const consultarEntregaMarketplaceFn=httpsCallable(functions, "consultarEntregaMarketplace");
+const calcularEstimativaFreteGoFn=httpsCallable(functions, "calcularEstimativaFreteGo");
+const criarSolicitacaoFreteGoFn=httpsCallable(functions, "criarSolicitacaoFreteGo");
 let storage=null,storageRef=null,uploadBytes=null,getDownloadURL=null;
 let currentUser=null,currentUserData=null,allProducts=[],favorites=new Set(),currentSlide=0,slideTimer=null,selectedImages=[],selectedProfessionalPhoto=null,editingProductId=null,editingProductImages=[],currentProfessionalActive=true,chatModule=null,currentOfferProduct=null;
 let homeProductsVisible=20,homeProductsObserver=null;
@@ -9274,6 +9276,331 @@ painelFretes.innerHTML = `
 
 
 
+  const montarPainelFreteGo = (painel, tipo) => {
+    const corrida = tipo === "corrida";
+
+    const titulo = document.createElement("h3");
+    titulo.textContent = corrida ? "Solicitar corrida urbana" : "Solicitar frete";
+
+    const descricao = document.createElement("p");
+    descricao.textContent = corrida
+      ? "Informe os endereços para calcular o valor da sua corrida."
+      : "Informe os endereços e os detalhes da carga para calcular o frete.";
+
+    const formulario = document.createElement("div");
+    formulario.style.display = "grid";
+    formulario.style.gap = "12px";
+    formulario.style.marginTop = "14px";
+
+    const criarCampo = (rotulo, valor, tipoCampo = "text") => {
+      const grupo = document.createElement("label");
+      grupo.style.display = "grid";
+      grupo.style.gap = "6px";
+      grupo.style.fontWeight = "600";
+
+      const texto = document.createElement("span");
+      texto.textContent = rotulo;
+
+      const campo = document.createElement("input");
+      campo.type = tipoCampo;
+      campo.value = valor || "";
+      campo.required = true;
+      campo.style.width = "100%";
+      campo.style.boxSizing = "border-box";
+      campo.style.padding = "12px";
+      campo.style.borderRadius = "10px";
+
+      grupo.append(texto, campo);
+      formulario.appendChild(grupo);
+      return campo;
+    };
+
+    const criarSelect = (rotulo, opcoes) => {
+      const grupo = document.createElement("label");
+      grupo.style.display = "grid";
+      grupo.style.gap = "6px";
+      grupo.style.fontWeight = "600";
+
+      const texto = document.createElement("span");
+      texto.textContent = rotulo;
+
+      const campo = document.createElement("select");
+      campo.style.width = "100%";
+      campo.style.boxSizing = "border-box";
+      campo.style.padding = "12px";
+      campo.style.borderRadius = "10px";
+
+      opcoes.forEach(([valor, nome]) => {
+        const opcao = document.createElement("option");
+        opcao.value = valor;
+        opcao.textContent = nome;
+        campo.appendChild(opcao);
+      });
+
+      grupo.append(texto, campo);
+      formulario.appendChild(grupo);
+      return campo;
+    };
+
+    const cidadePerfil = currentUserData?.cidade || "";
+    const telefonePerfil =
+      currentUserData?.telefone ||
+      currentUserData?.celular ||
+      "";
+
+    const origem = criarCampo("Endereço de origem", "");
+    const cidadeOrigem = criarCampo("Cidade de origem", cidadePerfil);
+    const destino = criarCampo("Endereço de destino", "");
+    const cidadeDestino = criarCampo("Cidade de destino", cidadePerfil);
+    const contato = criarCampo("Telefone com DDD", telefonePerfil, "tel");
+
+    let passageiros = null;
+    let veiculo = null;
+    let carga = null;
+
+    if (corrida) {
+      passageiros = criarSelect("Quantidade de passageiros", [
+        ["1", "1 passageiro"],
+        ["2", "2 passageiros"],
+        ["3", "3 passageiros"],
+        ["4", "4 passageiros"]
+      ]);
+    } else {
+      veiculo = criarSelect("Tipo de veículo", [
+        ["moto", "Moto"],
+        ["carro", "Carro"],
+        ["utilitario", "Utilitário / Fiorino"],
+        ["van", "Van"],
+        ["caminhao", "Caminhão"]
+      ]);
+
+      carga = criarCampo("Descreva a mercadoria ou carga", "");
+      carga.maxLength = 500;
+    }
+
+    const botaoEstimar = document.createElement("button");
+    botaoEstimar.type = "button";
+    botaoEstimar.className = "btn";
+    botaoEstimar.textContent = "Calcular estimativa";
+
+    const resultado = document.createElement("div");
+    resultado.style.display = "none";
+    resultado.style.padding = "14px";
+    resultado.style.marginTop = "8px";
+    resultado.style.borderRadius = "10px";
+
+    const botaoConfirmar = document.createElement("button");
+    botaoConfirmar.type = "button";
+    botaoConfirmar.className = "btn";
+    botaoConfirmar.textContent = "Confirmar solicitação";
+    botaoConfirmar.style.display = "none";
+
+    const mensagem = document.createElement("p");
+    mensagem.setAttribute("role", "status");
+    mensagem.style.marginTop = "10px";
+
+    formulario.append(
+      botaoEstimar,
+      resultado,
+      botaoConfirmar,
+      mensagem
+    );
+
+    painel.append(titulo, descricao, formulario);
+
+    let enviando = false;
+    let solicitado = false;
+    let dadosEstimados = null;
+    let requestIdAtual = null;
+
+    const lerDados = () => {
+      const dados = {
+        tipo,
+        origem: origem.value.trim(),
+        cidadeOrigem: cidadeOrigem.value.trim(),
+        destino: destino.value.trim(),
+        cidadeDestino: cidadeDestino.value.trim(),
+        contato: contato.value.trim()
+      };
+
+      if (corrida) {
+        dados.qtdPassageiros = Number(passageiros.value);
+      } else {
+        dados.veiculo = veiculo.value;
+        dados.descricao = carga.value.trim();
+      }
+
+      return dados;
+    };
+
+    const validarDados = (dados) => {
+      if (!dados.origem || !dados.cidadeOrigem ||
+          !dados.destino || !dados.cidadeDestino) {
+        mensagem.textContent =
+          "Preencha os endereços e as cidades de origem e destino.";
+        return false;
+      }
+
+      if (!corrida && !dados.descricao) {
+        mensagem.textContent = "Descreva a mercadoria ou carga.";
+        carga.focus();
+        return false;
+      }
+
+      return true;
+    };
+
+    const invalidarEstimativa = () => {
+      if (solicitado || !dadosEstimados) return;
+
+      dadosEstimados = null;
+      requestIdAtual = null;
+      resultado.replaceChildren();
+      resultado.style.display = "none";
+      botaoConfirmar.style.display = "none";
+      mensagem.textContent =
+        "Os dados foram alterados. Calcule uma nova estimativa.";
+    };
+
+    formulario.addEventListener("input", invalidarEstimativa);
+    formulario.addEventListener("change", invalidarEstimativa);
+
+    botaoEstimar.addEventListener("click", async () => {
+      if (enviando || solicitado) return;
+
+      if (!currentUser) {
+        mensagem.textContent = "Entre na sua conta para continuar.";
+        return;
+      }
+
+      const dados = lerDados();
+      if (!validarDados(dados)) return;
+
+      enviando = true;
+      botaoEstimar.disabled = true;
+      botaoEstimar.textContent = "Calculando...";
+      mensagem.textContent = "";
+
+      try {
+        const resposta = await calcularEstimativaFreteGoFn(dados);
+        const estimativa = resposta.data || {};
+
+        if (typeof estimativa.valorEstimado !== "number") {
+          throw new Error("Não foi possível obter o valor da estimativa.");
+        }
+
+        dadosEstimados = dados;
+        requestIdAtual = (
+          globalThis.crypto?.randomUUID?.() ||
+          "perto_" + Date.now() + "_" +
+          Math.random().toString(36).slice(2)
+        );
+
+        const moeda = new Intl.NumberFormat("pt-BR", {
+          style: "currency",
+          currency: "BRL"
+        });
+
+        resultado.replaceChildren();
+
+        const valor = document.createElement("strong");
+        valor.textContent =
+          "Valor estimado: " + moeda.format(estimativa.valorEstimado);
+
+        const distancia = document.createElement("p");
+        distancia.textContent =
+          "Distância aproximada: " +
+          Number(estimativa.distanciaKm || 0).toLocaleString("pt-BR") +
+          " km";
+
+        const tempo = document.createElement("p");
+        tempo.textContent =
+          "Tempo estimado: " +
+          Number(estimativa.tempoMinutos || 0).toLocaleString("pt-BR") +
+          " minutos";
+
+        const aviso = document.createElement("small");
+        aviso.textContent =
+          "Valor estimado, sujeito às condições da operação.";
+
+        resultado.append(valor, distancia, tempo, aviso);
+        resultado.style.display = "block";
+        botaoConfirmar.style.display = "block";
+        mensagem.textContent =
+          "Confira os dados e confirme se deseja solicitar.";
+
+      } catch (erro) {
+        console.error("Erro ao calcular FreteGo:", erro);
+        mensagem.textContent =
+          erro.message ||
+          "Não foi possível calcular. Confira os endereços e tente novamente.";
+      } finally {
+        enviando = false;
+        botaoEstimar.disabled = false;
+        botaoEstimar.textContent = "Calcular estimativa";
+      }
+    });
+
+    botaoConfirmar.addEventListener("click", async () => {
+      if (enviando || solicitado || !dadosEstimados || !requestIdAtual) return;
+
+      if (!currentUser) {
+        mensagem.textContent = "Entre na sua conta para continuar.";
+        return;
+      }
+
+      const telefoneNumeros = dadosEstimados.contato.replace(/\D/g, "");
+      if (telefoneNumeros.length < 10 || telefoneNumeros.length > 15) {
+        mensagem.textContent = "Informe um telefone válido com DDD.";
+        contato.focus();
+        return;
+      }
+
+      if (!confirm(
+        "Confirma esta solicitação de " +
+        (corrida ? "corrida urbana" : "frete") + "?"
+      )) return;
+
+      enviando = true;
+      botaoConfirmar.disabled = true;
+      botaoConfirmar.textContent = "Enviando...";
+      mensagem.textContent = "";
+
+      try {
+        const resposta = await criarSolicitacaoFreteGoFn({
+          ...dadosEstimados,
+          requestId: requestIdAtual
+        });
+
+        const dados = resposta.data || {};
+        solicitado = true;
+
+        mensagem.textContent =
+          "Solicitação enviada ao FreteGo! Status: " +
+          (dados.status || "disponível") +
+          (dados.freteGoId ? " · Código: " + dados.freteGoId : "");
+
+        botaoConfirmar.textContent = "Solicitação enviada";
+
+        formulario.querySelectorAll("input, select").forEach((campo) => {
+          campo.disabled = true;
+        });
+        botaoEstimar.disabled = true;
+
+      } catch (erro) {
+        console.error("Erro ao criar solicitação FreteGo:", erro);
+        mensagem.textContent =
+          erro.message ||
+          "Não foi possível enviar. Você pode tentar novamente.";
+
+        botaoConfirmar.disabled = false;
+        botaoConfirmar.textContent = "Tentar novamente";
+      } finally {
+        enviando = false;
+      }
+    });
+  };
+
   const voltar = (painel) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -9347,16 +9674,10 @@ servicesPage.append(
   painelCorridas,
   painelFretes
 );
-painelCorridas.querySelector("#pertoCorridaForm")?.addEventListener("submit", event => {
-  event.preventDefault();
-  if (!currentUser) return showAuth("login");
-  toast("A solicitação de corrida ainda não está conectada ao FreteGo. Nenhum pedido foi enviado.");
-});
-painelFretes.querySelector("#pertoFreteForm")?.addEventListener("submit", event => {
-  event.preventDefault();
-  if (!currentUser) return showAuth("login");
-  toast("A solicitação de frete ainda não está conectada ao FreteGo. Nenhum pedido foi enviado.");
-});
+painelCorridas.replaceChildren();
+painelFretes.replaceChildren();
+montarPainelFreteGo(painelCorridas, "corrida");
+montarPainelFreteGo(painelFretes, "frete");
 
     const botaoSolicitarServico = $("serviceRequestBtn");
 
