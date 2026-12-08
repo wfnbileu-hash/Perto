@@ -9185,6 +9185,7 @@ painelCorridas.innerHTML = `
   </form>
 `;
 
+
 // PREENCHER CIDADES PELO PERFIL DO USUÁRIO
 function preencherCidadesTransporte() {
   const cidadePerfil = String(currentUserData?.cidade || "").trim();
@@ -9272,6 +9273,7 @@ painelFretes.innerHTML = `
 `;
 
 
+
   const voltar = (painel) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -9345,7 +9347,16 @@ servicesPage.append(
   painelCorridas,
   painelFretes
 );
-
+painelCorridas.querySelector("#pertoCorridaForm")?.addEventListener("submit", event => {
+  event.preventDefault();
+  if (!currentUser) return showAuth("login");
+  toast("A solicitação de corrida ainda não está conectada ao FreteGo. Nenhum pedido foi enviado.");
+});
+painelFretes.querySelector("#pertoFreteForm")?.addEventListener("submit", event => {
+  event.preventDefault();
+  if (!currentUser) return showAuth("login");
+  toast("A solicitação de frete ainda não está conectada ao FreteGo. Nenhum pedido foi enviado.");
+});
 
     const botaoSolicitarServico = $("serviceRequestBtn");
 
