@@ -2702,40 +2702,37 @@ display:none!important;
   <button class="profileAction btnDanger" id="logoutBtn">🚪 Sair da conta</button></div></div></section>
   <!-- CONFIGURAÇÃO DE TARIFAS DE FRETE (Painel Admin) -->
 <div id="painelConfigTarifas" style="display:none;margin-top: 20px; padding: 15px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
-  <h4 style="font-weight: bold; margin-bottom: 12px;">⚙️ Gerir Tarifas de Frete (Perto & FreteGo)</h4>
+  <h4 style="font-weight: bold; margin-bottom: 12px;">⚙️ Tarifas de corridas urbanas e fretes</h4>
   
   <div style="margin-bottom: 12px;">
     <label style="font-size: 0.85rem; font-weight: bold;">Franquia Fixa (KM):</label>
     <input type="number" id="inputDistanciaBase" value="3.0" step="0.1" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px;">
   </div>
 
+  <!-- CORRIDA URBANA -->
+  <div style="margin-bottom:12px;padding:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;">
+    <strong style="font-size:0.9rem;">🚗 Corrida urbana</strong>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <div style="flex:1;"><label for="inputCorridaBase" style="font-size:0.75rem;">Tarifa base (R$):</label><input type="number" id="inputCorridaBase" value="8.00" min="0.01" step="0.50" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;"></div>
+      <div style="flex:1;"><label for="inputCorridaKm" style="font-size:0.75rem;">Valor por km (R$):</label><input type="number" id="inputCorridaKm" value="2.00" min="0" step="0.10" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;"></div>
+    </div>
+  </div>
+
   <!-- MOTO -->
   <div style="margin-bottom: 12px; padding: 8px; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px;">
     <strong style="font-size: 0.9rem;">🛵 Moto (Entregas / Frete)</strong>
     <div style="display: flex; gap: 8px; margin-top: 5px;">
-      <div style="flex: 1;">
-        <label style="font-size: 0.75rem;">Fixo (R$):</label>
-        <input type="number" id="inputMotoBase" value="8.00" step="0.5" style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-      </div>
-      <div style="flex: 1;">
-        <label style="font-size: 0.75rem;">KM Excedente (R$):</label>
-        <input type="number" id="inputMotoKm" value="2.00" step="0.1" style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-      </div>
+      <div style="flex: 1;"><label style="font-size: 0.75rem;">Fixo (R$):</label><input type="number" id="inputMotoBase" value="8.00" min="0.01" step="0.5" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px;"></div>
+      <div style="flex: 1;"><label style="font-size: 0.75rem;">KM Excedente (R$):</label><input type="number" id="inputMotoKm" value="2.00" min="0" step="0.1" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px;"></div>
     </div>
   </div>
 
   <!-- CARRO -->
   <div style="margin-bottom: 12px; padding: 8px; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px;">
-    <strong style="font-size: 0.9rem;">🚗 Carro</strong>
+    <strong style="font-size: 0.9rem;">🚗 Carro (frete)</strong>
     <div style="display: flex; gap: 8px; margin-top: 5px;">
-      <div style="flex: 1;">
-        <label style="font-size: 0.75rem;">Fixo (R$):</label>
-        <input type="number" id="inputCarroBase" value="12.00" step="0.5" style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-      </div>
-      <div style="flex: 1;">
-        <label style="font-size: 0.75rem;">KM Excedente (R$):</label>
-        <input type="number" id="inputCarroKm" value="2.50" step="0.1" style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-      </div>
+      <div style="flex: 1;"><label style="font-size: 0.75rem;">Fixo (R$):</label><input type="number" id="inputCarroBase" value="12.00" min="0.01" step="0.5" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px;"></div>
+      <div style="flex: 1;"><label style="font-size: 0.75rem;">KM Excedente (R$):</label><input type="number" id="inputCarroKm" value="2.50" min="0" step="0.1" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px;"></div>
     </div>
   </div>
 
@@ -2743,16 +2740,12 @@ display:none!important;
   <div style="margin-bottom: 15px; padding: 8px; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px;">
     <strong style="font-size: 0.9rem;">🛻 Utilitário</strong>
     <div style="display: flex; gap: 8px; margin-top: 5px;">
-      <div style="flex: 1;">
-        <label style="font-size: 0.75rem;">Fixo (R$):</label>
-        <input type="number" id="inputUtilitarioBase" value="25.00" step="0.5" style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-      </div>
-      <div style="flex: 1;">
-        <label style="font-size: 0.75rem;">KM Excedente (R$):</label>
-        <input type="number" id="inputUtilitarioKm" value="4.00" step="0.1" style="width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px;">
-      </div>
+      <div style="flex: 1;"><label style="font-size: 0.75rem;">Fixo (R$):</label><input type="number" id="inputUtilitarioBase" value="25.00" min="0.01" step="0.5" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px;"></div>
+      <div style="flex: 1;"><label style="font-size: 0.75rem;">KM Excedente (R$):</label><input type="number" id="inputUtilitarioKm" value="4.00" min="0" step="0.1" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px;"></div>
     </div>
   </div>
+
+  <p style="font-size:12px;line-height:1.45;color:#64748b;">As tarifas são gravadas em <code>configuracoes/frete</code>. O cálculo efetivo do FreteGo também precisa ler esta configuração no backend.</p>
 
   <button type="button" onclick="salvarNovasTarifasAdmin()" style="width: 100%; background: #059669; color: white; padding: 10px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">
     Salvar Tarifas
@@ -3739,9 +3732,9 @@ async function salvarNovasTarifasAdmin() {
     if (status) { status.textContent = "❌ Acesso restrito ao administrador."; status.style.color = "#dc2626"; }
     return;
   }
-  const ids = ["inputDistanciaBase", "inputMotoBase", "inputMotoKm", "inputCarroBase", "inputCarroKm", "inputUtilitarioBase", "inputUtilitarioKm"];
+  const ids = ["inputDistanciaBase", "inputCorridaBase", "inputCorridaKm", "inputMotoBase", "inputMotoKm", "inputCarroBase", "inputCarroKm", "inputUtilitarioBase", "inputUtilitarioKm"]; 
   const valores = Object.fromEntries(ids.map(id => [id, Number(document.getElementById(id)?.value)]));
-  if (ids.some(id => !Number.isFinite(valores[id]) || valores[id] < 0) || valores.inputDistanciaBase <= 0) {
+  if (ids.some(id => !Number.isFinite(valores[id]) || valores[id] < 0) || valores.inputDistanciaBase <= 0 || valores.inputCorridaBase <= 0) {
     status.textContent = "❌ Confira os valores: devem ser números válidos e não negativos.";
     status.style.color = "#dc2626";
     return;
@@ -3752,17 +3745,17 @@ async function salvarNovasTarifasAdmin() {
   try {
     await setDoc(doc(db, "configuracoes", "frete"), {
       distanciaBaseKm: valores.inputDistanciaBase,
+      corridaUrbana: { precoBase: valores.inputCorridaBase, valorKmAdicional: valores.inputCorridaKm },
       moto: { precoBase: valores.inputMotoBase, valorKmAdicional: valores.inputMotoKm },
       carro: { precoBase: valores.inputCarroBase, valorKmAdicional: valores.inputCarroKm },
       utilitario: { precoBase: valores.inputUtilitarioBase, valorKmAdicional: valores.inputUtilitarioKm },
-      atualizadoEm: serverTimestamp(),
-      atualizadoPor: currentUser.uid
+      atualizadoEm: serverTimestamp(), atualizadoPor: currentUser.uid
     }, { merge: true });
-    status.textContent = "✅ Tarifas salvas com sucesso no Firebase.";
+    status.textContent = "✅ Tarifas de corridas e fretes salvas com sucesso no Firebase.";
     status.style.color = "#047857";
-    toast("Tarifas de frete salvas!");
+    toast("Tarifas de corridas e fretes salvas!");
   } catch (err) {
-    console.error("Erro ao salvar tarifas de frete:", err);
+    console.error("Erro ao salvar tarifas de corridas e fretes:", err);
     status.textContent = err?.code === "permission-denied"
       ? "❌ Firebase bloqueou a gravação. Confira as regras de configuracoes/frete."
       : "❌ Não foi possível salvar. Verifique a conexão e tente novamente.";
@@ -3785,6 +3778,7 @@ async function carregarTarifasAdmin() {
     const d = snap.data();
     const definir = (id, valor) => { if (valor !== undefined && valor !== null && Number.isFinite(Number(valor))) document.getElementById(id).value = Number(valor); };
     definir("inputDistanciaBase", d.distanciaBaseKm);
+    definir("inputCorridaBase", d.corridaUrbana?.precoBase); definir("inputCorridaKm", d.corridaUrbana?.valorKmAdicional);
     definir("inputMotoBase", d.moto?.precoBase); definir("inputMotoKm", d.moto?.valorKmAdicional);
     definir("inputCarroBase", d.carro?.precoBase); definir("inputCarroKm", d.carro?.valorKmAdicional);
     definir("inputUtilitarioBase", d.utilitario?.precoBase); definir("inputUtilitarioKm", d.utilitario?.valorKmAdicional);
@@ -3793,8 +3787,6 @@ async function carregarTarifasAdmin() {
     if (status) { status.textContent = err?.code === "permission-denied" ? "⚠️ Sem permissão para ler configuracoes/frete." : "⚠️ Não foi possível carregar as tarifas salvas."; status.style.color = "#b45309"; }
   }
 }
-
-
 // ==================================================
 // UTILITÁRIOS GERAIS E MENSAGENS
 // ==================================================
