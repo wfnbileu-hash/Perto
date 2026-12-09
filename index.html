@@ -9289,13 +9289,12 @@ painelFretes.innerHTML = `
       grupo.className = "serviceTransportField";
       grupo.style.gap = "6px";
       grupo.style.fontWeight = "600";
-
       const texto = document.createElement("span");
       texto.textContent = rotulo;
 
       const campo = document.createElement("input");
       campo.className = "serviceTransportControl";
-      campo.type = tipoCampo; campo.value = valor || ""; campo.required = true;
+      campo.type = tipoCampo; campo.value = valor || ""; campo.required = true; campo.disabled = false; campo.readOnly = false; campo.tabIndex = 0; campo.autocomplete = rotulo.toLowerCase().includes("endereço") ? "street-address" : "on";
       campo.style.width = "100%";
       campo.style.boxSizing = "border-box";
       campo.style.padding = "12px";
@@ -9385,37 +9384,15 @@ painelFretes.innerHTML = `
     const mensagem = document.createElement("p");
     mensagem.className = "serviceTransportMessage";
     mensagem.setAttribute("role", "status");
-    formulario.append(
-      botaoEstimar,
-      resultado,
-      botaoConfirmar,
-      mensagem
-    );
-
-    const botaoVoltar = document.createElement("button"); botaoVoltar.type = "button"; botaoVoltar.className = "btn serviceTransportBack"; botaoVoltar.textContent = "← Voltar para Serviços"; botaoVoltar.addEventListener("click", () => { painel.style.display = "none"; menu.style.display = "grid"; menu.scrollIntoView({ behavior: "smooth", block: "start" }); }); painel.append(botaoVoltar, titulo, descricao, formulario);
-
-    let enviando = false;
-    let solicitado = false;
-    let dadosEstimados = null;
-    let requestIdAtual = null;
-
+    formulario.append(botaoEstimar, resultado, botaoConfirmar, mensagem);
+    const botaoVoltar = document.createElement("button");
+    botaoVoltar.type = "button"; botaoVoltar.className = "btn serviceTransportBack"; botaoVoltar.textContent = "← Voltar para Serviços";
+    botaoVoltar.addEventListener("click", () => { if (enviando) return; solicitado = false; dadosEstimados = null; requestIdAtual = null; formulario.querySelectorAll("input, select").forEach(campo => { campo.disabled = false; }); botaoEstimar.disabled = false; botaoEstimar.textContent = "Calcular estimativa"; botaoConfirmar.disabled = false; botaoConfirmar.textContent = "Confirmar solicitação"; botaoConfirmar.style.display = "none"; resultado.replaceChildren(); resultado.style.display = "none"; mensagem.textContent = ""; painel.style.display = "none"; menu.style.display = "grid"; menu.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    painel.append(botaoVoltar, titulo, descricao, formulario);
+    let enviando = false, solicitado = false, dadosEstimados = null, requestIdAtual = null;
     const lerDados = () => {
-      const dados = {
-        tipo,
-        origem: origem.value.trim(),
-        cidadeOrigem: cidadeOrigem.value.trim(),
-        destino: destino.value.trim(),
-        cidadeDestino: cidadeDestino.value.trim(),
-        contato: contato.value.trim()
-      };
-
-      if (corrida) {
-        dados.qtdPassageiros = Number(passageiros.value);
-      } else {
-        dados.veiculo = veiculo.value;
-        dados.descricao = carga.value.trim();
-      }
-
+      const dados = { tipo, origem: origem.value.trim(), cidadeOrigem: cidadeOrigem.value.trim(), destino: destino.value.trim(), cidadeDestino: cidadeDestino.value.trim(), contato: contato.value.trim() };
+      if (corrida) dados.qtdPassageiros = Number(passageiros.value); else { dados.veiculo = veiculo.value; dados.descricao = carga.value.trim(); }
       return dados;
     };
 

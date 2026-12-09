@@ -155,6 +155,8 @@
 }
 
 .serviceTransportControl {
+  position: relative;
+  z-index: 1;
   width: 100%;
   min-height: 48px;
   box-sizing: border-box;
@@ -169,6 +171,11 @@
   font-weight: 500;
   box-shadow: 0 1px 2px rgba(15, 23, 42, .025);
   transition: border-color .18s ease, box-shadow .18s ease;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+  cursor: text;
 }
 
 .serviceTransportControl:focus {
@@ -289,4 +296,18 @@
     font-size: 15px;
   }
 }
-#servicesPage .serviceTransportBack { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; margin-bottom: 16px; padding: 0 14px; border: 1px solid #dbe2ea; border-radius: 12px; background: #fff; color: #334155; font-weight: 800; cursor: pointer; }
+
+#servicesPage .serviceTransportBack {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin-bottom: 16px;
+  padding: 0 14px;
+  border: 1px solid #dbe2ea;
+  border-radius: 12px;
+  background: #fff;
+  color: #334155;
+  font-weight: 800;
+  cursor: pointer;
+}
