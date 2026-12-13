@@ -251,6 +251,32 @@
   line-height: 1.5;
 }
 
+.serviceTransportSuccessText {
+  display: block;
+  margin-bottom: 8px;
+  color: #166534;
+  font-weight: 750;
+}
+
+.serviceTransportRequestCode {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #fff;
+  color: #1e3a8a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  user-select: text;
+}
+
+
 @media (min-width: 700px) {
   #servicesMenu {
     grid-template-columns: repeat(4, minmax(0, 1fr));
