@@ -9387,9 +9387,9 @@ painelFretes.innerHTML = `
     formulario.append(botaoEstimar, resultado, botaoConfirmar, mensagem);
     const botaoVoltar = document.createElement("button");
     botaoVoltar.type = "button"; botaoVoltar.className = "btn serviceTransportBack"; botaoVoltar.textContent = "← Voltar para Serviços";
-    botaoVoltar.addEventListener("click", () => { if (enviando) return; solicitado = false; dadosEstimados = null; requestIdAtual = null; formulario.querySelectorAll("input, select").forEach(campo => { campo.disabled = false; }); botaoEstimar.disabled = false; botaoEstimar.textContent = "Calcular estimativa"; botaoConfirmar.disabled = false; botaoConfirmar.textContent = "Confirmar solicitação"; botaoConfirmar.style.display = "none"; resultado.replaceChildren(); resultado.style.display = "none"; mensagem.textContent = ""; painel.style.display = "none"; menu.style.display = "grid"; menu.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    botaoVoltar.addEventListener("click", () => { if (enviando) return; solicitado = false; dadosEstimados = null; estimativaConfirmada = null; requestIdAtual = null; formulario.querySelectorAll("input, select").forEach(campo => { campo.disabled = false; }); botaoEstimar.disabled = false; botaoEstimar.textContent = "Calcular estimativa"; botaoConfirmar.disabled = false; botaoConfirmar.textContent = "Confirmar solicitação"; botaoConfirmar.style.display = "none"; resultado.replaceChildren(); resultado.style.display = "none"; mensagem.textContent = ""; painel.style.display = "none"; menu.style.display = "grid"; menu.scrollIntoView({ behavior: "smooth", block: "start" }); });
     painel.append(botaoVoltar, titulo, descricao, formulario);
-    let enviando = false, solicitado = false, dadosEstimados = null, requestIdAtual = null;
+    let enviando = false, solicitado = false, dadosEstimados = null, estimativaConfirmada = null, requestIdAtual = null;
     const lerDados = () => {
       const dados = { tipo, origem: origem.value.trim(), cidadeOrigem: cidadeOrigem.value.trim(), destino: destino.value.trim(), cidadeDestino: cidadeDestino.value.trim(), contato: contato.value.trim() };
       if (corrida) dados.qtdPassageiros = Number(passageiros.value); else { dados.veiculo = veiculo.value; dados.descricao = carga.value.trim(); }
@@ -9417,11 +9417,11 @@ painelFretes.innerHTML = `
       if (solicitado || !dadosEstimados) return;
 
       dadosEstimados = null;
+      estimativaConfirmada = null;
       requestIdAtual = null;
       resultado.replaceChildren();
       resultado.style.display = "none";
       botaoConfirmar.style.display = "none";
-      mensagem.textContent =
         "Os dados foram alterados. Calcule uma nova estimativa.";
     };
 
@@ -9443,18 +9443,45 @@ painelFretes.innerHTML = `
       botaoEstimar.disabled = true;
       botaoEstimar.textContent = "Calculando...";
       mensagem.textContent = "";
+      let estimativa;
 
       try {
-        const resposta = await calcularEstimativaFreteGoFn(dados);
-        const estimativa = resposta.data || {};
-
-        if (typeof estimativa.valorEstimado !== "number") {
-          throw new Error("Não foi possível obter o valor da estimativa.");
+        if (corrida) {
+          const resposta = await calcularEstimativaFreteGoFn(dados);
+          estimativa = resposta.data || {};
+        } else {
+          // Reutiliza o mesmo cálculo de rota/tarifa usado na entrega das lojas.
+          const tiposServico = {
+            moto: "delivery",
+            carro: "frete_carro",
+            utilitario: "utilitario",
+            van: "utilitario",
+            caminhao: "utilitario"
+          };
+          const resposta = await calcularFreteMarketplaceFn({
+            tipoServico: tiposServico[dados.veiculo] || "utilitario",
+            pickupAddress: dados.origem,
+            pickupCity: dados.cidadeOrigem,
+            deliveryAddress: dados.destino,
+            deliveryCity: dados.cidadeDestino
+          });
+          const cotacao = resposta.data || {};
+          estimativa = {
+            ...cotacao,
+            valorEstimado: Number(cotacao.valorFrete),
+            distanciaKm: Number(cotacao.distanciaKm || 0),
+            tempoMinutos: Number(cotacao.tempoMinutos || 0)
+          };
         }
 
+        if (!Number.isFinite(Number(estimativa.valorEstimado))) {
+          throw new Error("O serviço de cálculo não retornou um valor válido para esta solicitação.");
+        }
+        estimativa.valorEstimado = Number(estimativa.valorEstimado);
+
         dadosEstimados = dados;
+        estimativaConfirmada = { ...estimativa };
         requestIdAtual = (
-          globalThis.crypto?.randomUUID?.() ||
           "perto_" + Date.now() + "_" +
           Math.random().toString(36).slice(2)
         );
@@ -9532,16 +9559,16 @@ painelFretes.innerHTML = `
       try {
         const resposta = await criarSolicitacaoFreteGoFn({
           ...dadosEstimados,
+          valorEstimado: Number(estimativaConfirmada?.valorEstimado),
+          valorFrete: Number(estimativaConfirmada?.valorEstimado),
+          distanciaKm: Number(estimativaConfirmada?.distanciaKm || 0),
           requestId: requestIdAtual
         });
 
         const dados = resposta.data || {};
         solicitado = true;
 
-        mensagem.textContent =
-          "Solicitação enviada ao FreteGo! Status: " +
-          (dados.status || "disponível") +
-          (dados.freteGoId ? " · Código: " + dados.freteGoId : "");
+        mensagem.textContent = "Solicitação enviada ao FreteGo! Status: " + (dados.status || "disponível") + (dados.freteGoId ? " · Código: " + dados.freteGoId : "");
 
         botaoConfirmar.textContent = "Solicitação enviada";
 
