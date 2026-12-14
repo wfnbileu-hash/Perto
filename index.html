@@ -8883,7 +8883,7 @@ async function carregarMinhasCompras(silencioso = false) {
         atualizar.style.cssText = "width:100%;margin-top:10px;background:#ecfeff;color:#155e75";
         atualizar.textContent = "🔄 Atualizar entrega";
         atualizar.onclick = () => consultarStatusFreteCliente(pedido, statusEntrega, frete, atualizar);
-        card.append(destino, statusEntrega, frete, atualizar);
+        if (pedido.freteGoId) consultarStatusFreteCliente(pedido, statusEntrega, frete, null);
         if (pedido.freteGoId) consultarStatusFreteCliente(pedido, statusEntrega, frete, null);
       }
       if (pedido.criadoEm?.toDate) {
