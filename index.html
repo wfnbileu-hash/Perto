@@ -8689,11 +8689,20 @@ if (item.freteEl && dados.valorFrete != null &&
 }
     const gps = dados.rastreamento;
 
-    if (
-      !gps ||
-      !Number.isFinite(Number(gps.latitude)) ||
-      !Number.isFinite(Number(gps.longitude))
-    ) {
+if (
+  !gps ||
+  !Number.isFinite(Number(gps.latitude)) ||
+  !Number.isFinite(Number(gps.longitude))
+) {
+  if (item.mapa) {
+    item.mapa.remove();
+    item.mapa = null;
+    item.marcador = null;
+  }
+  
+  item.infoEl.textContent = "Aguardando localização do entregador...";
+  return;
+}
       item.infoEl.textContent = "Aguardando localização do entregador...";
       return;
     }
