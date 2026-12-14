@@ -8703,9 +8703,6 @@ if (
   item.infoEl.textContent = "Aguardando localização do entregador...";
   return;
 }
-      item.infoEl.textContent = "Aguardando localização do entregador...";
-      return;
-    }
 
     const L = await carregarLeafletCompras();
     const posicao = [Number(gps.latitude), Number(gps.longitude)];
