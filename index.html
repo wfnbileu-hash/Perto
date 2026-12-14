@@ -8623,6 +8623,38 @@ const nomesStatusEntregaCliente = {
 };
 const mapasRastreamentoCompras = new Map();
 let intervaloRastreamentoCompras = null;
+function pararRastreamentoCompras() {
+  if (intervaloRastreamentoCompras) {
+    clearInterval(intervaloRastreamentoCompras);
+    intervaloRastreamentoCompras = null;
+  }
+
+  for (const item of mapasRastreamentoCompras.values()) {
+    if (item.mapa) item.mapa.remove();
+  }
+
+  mapasRastreamentoCompras.clear();
+}
+
+function carregarLeafletCompras() {
+  if (window.L) return Promise.resolve(window.L);
+  if (window.__pertoLeafletPromise) return window.__pertoLeafletPromise;
+
+  window.__pertoLeafletPromise = new Promise((resolve, reject) => {
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    document.head.appendChild(css);
+
+    const script = document.createElement("script");
+    script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    script.onload = () => resolve(window.L);
+    script.onerror = () => reject(new Error("Falha ao carregar o mapa."));
+    document.head.appendChild(script);
+  });
+
+  return window.__pertoLeafletPromise;
+}
 
 async function consultarStatusFreteCliente(pedido, statusEntregaEl, freteEl, botao) {
   if (!pedido.freteGoId) {
