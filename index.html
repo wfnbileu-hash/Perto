@@ -8653,7 +8653,7 @@ function carregarLeafletCompras() {
     script.onerror = () => reject(new Error("Falha ao carregar o mapa."));
     document.head.appendChild(script);
   });
-
+async function consultarStatusFreteCliente(pedido, statusEntregaEl, freteEl, botao) {
   return window.__pertoLeafletPromise;
 }
 
