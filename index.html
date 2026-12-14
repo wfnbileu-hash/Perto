@@ -8741,6 +8741,7 @@ async function consultarStatusFreteCliente(pedido, statusEntregaEl, freteEl, bot
 }
 
 async function carregarMinhasCompras(silencioso = false) {
+    pararRastreamentoCompras();
   const area = $("myOrdersResults");
   const usuario = auth.currentUser || currentUser;
   if (!area) return;
