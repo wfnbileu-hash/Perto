@@ -8693,10 +8693,10 @@ if (item.freteEl && dados.valorFrete != null &&
 if (
   !gps ||
   !Number.isFinite(Number(gps.latitude)) ||
-  !Number.isFinite(Number(gps.longitude))
+  !Number.isFinite(Number(gps.longitude)) ||
   !Number.isFinite(Number(gps.atualizadoEmMs)) ||
-idadeGpsMs < -30000 ||
-idadeGpsMs > 120000 ||
+  idadeGpsMs < -30000 ||
+  idadeGpsMs > 120000
 ) {
   if (item.mapa) {
     item.mapa.remove();
