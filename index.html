@@ -8893,12 +8893,15 @@ if (pedido.freteGoId) {
   card.append(infoMapa, mapaEl);
   
   const itemMapa = {
-    pedido,
-    infoEl: infoMapa,
-    mapaEl,
-    mapa: null,
-    marcador: null
-  };
+  pedido,
+  infoEl: infoMapa,
+  mapaEl,
+  mapa: null,
+  marcador: null,
+  statusEl: statusEntrega,
+  freteEl: frete,
+  botao: atualizar
+};
   
   mapasRastreamentoCompras.set(pedido.id, itemMapa);
   atualizarMapaCompra(itemMapa);
