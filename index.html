@@ -8942,10 +8942,7 @@ if (pedido.freteGoId) {
 $("myOrdersBtn").onclick = async () => {
   showInternalPage("myOrdersPage");
   await carregarMinhasCompras();
-    if (intervaloRastreamentoCompras) {
-    clearInterval(intervaloRastreamentoCompras);
-  }
-
+  
   intervaloRastreamentoCompras = setInterval(() => {
     for (const item of mapasRastreamentoCompras.values()) {
       atualizarMapaCompra(item);
