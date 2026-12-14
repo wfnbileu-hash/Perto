@@ -8951,7 +8951,16 @@ $("myOrdersBtn").onclick = async () => {
     }
   }, 5000);
 };
-$("refreshMyOrdersBtn").onclick = () => carregarMinhasCompras();
+$("refreshMyOrdersBtn").onclick = async () => {
+  pararRastreamentoCompras();
+  await carregarMinhasCompras();
+
+  intervaloRastreamentoCompras = setInterval(() => {
+    for (const item of mapasRastreamentoCompras.values()) {
+      atualizarMapaCompra(item);
+    }
+  }, 5000);
+};
 
 $("editProfileBtn").onclick=openProfileEditor;
 $("logoutBtn").onclick=logout;
