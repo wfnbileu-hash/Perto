@@ -5467,15 +5467,28 @@ function limparListenersDaSessao(){
   if($("notificationBadge"))$("notificationBadge").textContent="0";
   if($("chatUnreadBadge"))$("chatUnreadBadge").textContent="0";
 }
-async function logout(){try{if(myOrdersRefreshTimer){clearInterval(myOrdersRefreshTimer);myOrdersRefreshTimer=null;}await signOut(auth);
-limparListenersDaSessao();
-currentUser=null;
-atualizarBotaoAdmin();
-currentUserData=null;
-allProducts=[];
-favorites.clear();
-showPage($("welcomePage"));
-toast("Você saiu da conta.")}catch(e){toast("Não foi possível sair.")}}
+async function logout() {
+  try {
+    pararRastreamentoCompras();
+
+    if (myOrdersRefreshTimer) {
+      clearInterval(myOrdersRefreshTimer);
+      myOrdersRefreshTimer = null;
+    }
+
+    await signOut(auth);
+    limparListenersDaSessao();
+    currentUser = null;
+    atualizarBotaoAdmin();
+    currentUserData = null;
+    allProducts = [];
+    favorites.clear();
+    showPage($("welcomePage"));
+    toast("Você saiu da conta.");
+  } catch (e) {
+    toast("Não foi possível sair.");
+  }
+}
 onAuthStateChanged(auth, async u => {
   try{
     await authPersistenceReady;
