@@ -8883,8 +8883,27 @@ async function carregarMinhasCompras(silencioso = false) {
         atualizar.style.cssText = "width:100%;margin-top:10px;background:#ecfeff;color:#155e75";
         atualizar.textContent = "🔄 Atualizar entrega";
         atualizar.onclick = () => consultarStatusFreteCliente(pedido, statusEntrega, frete, atualizar);
-        if (pedido.freteGoId) consultarStatusFreteCliente(pedido, statusEntrega, frete, null);
-        if (pedido.freteGoId) consultarStatusFreteCliente(pedido, statusEntrega, frete, null);
+      card.append(destino, statusEntrega, frete, atualizar);
+
+if (pedido.freteGoId) {
+  const infoMapa = document.createElement("p");
+  infoMapa.textContent = "Carregando localização do entregador...";
+  const mapaEl = document.createElement("div");
+  mapaEl.style.cssText = "width:100%;height:220px;border-radius:12px;overflow:hidden;background:#e5e7eb";
+  card.append(infoMapa, mapaEl);
+  
+  const itemMapa = {
+    pedido,
+    infoEl: infoMapa,
+    mapaEl,
+    mapa: null,
+    marcador: null
+  };
+  
+  mapasRastreamentoCompras.set(pedido.id, itemMapa);
+  atualizarMapaCompra(itemMapa);
+  consultarStatusFreteCliente(pedido, statusEntrega, frete, null);
+}
       }
       if (pedido.criadoEm?.toDate) {
         const data = document.createElement("p");
