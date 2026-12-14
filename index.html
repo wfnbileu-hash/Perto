@@ -8656,6 +8656,52 @@ function carregarLeafletCompras() {
 
   return window.__pertoLeafletPromise;
 }
+async function atualizarMapaCompra(item) {
+  if (!item?.pedido?.freteGoId || !item.mapaEl) return;
+
+  try {
+    const resposta = await consultarEntregaMarketplaceFn({
+      pedidoId: item.pedido.freteGoId
+    });
+    const dados = resposta.data || {};
+    const gps = dados.rastreamento;
+
+    if (
+      !gps ||
+      !Number.isFinite(Number(gps.latitude)) ||
+      !Number.isFinite(Number(gps.longitude))
+    ) {
+      item.infoEl.textContent = "Aguardando localização do entregador...";
+      return;
+    }
+
+    const L = await carregarLeafletCompras();
+    const posicao = [Number(gps.latitude), Number(gps.longitude)];
+
+    if (!item.mapa) {
+      item.mapa = L.map(item.mapaEl).setView(posicao, 15);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(item.mapa);
+
+      item.marcador = L.circleMarker(posicao, {
+        radius: 9,
+        color: "#ffffff",
+        weight: 3,
+        fillColor: "#16a34a",
+        fillOpacity: 1
+      }).addTo(item.mapa);
+    } else {
+      item.marcador.setLatLng(posicao);
+      item.mapa.panTo(posicao);
+    }
+
+    item.infoEl.textContent = "Localização do entregador atualizada.";
+  } catch (erro) {
+    console.warn("Erro ao atualizar mapa da compra:", erro);
+    item.infoEl.textContent = "Não foi possível atualizar o mapa agora.";
+  }
+}
 
 async function consultarStatusFreteCliente(pedido, statusEntregaEl, freteEl, botao) {
   if (!pedido.freteGoId) {
