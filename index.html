@@ -8664,6 +8664,16 @@ async function atualizarMapaCompra(item) {
       pedidoId: item.pedido.freteGoId
     });
     const dados = resposta.data || {};
+    const status = dados.statusEntrega || dados.status || "";
+if (item.statusEl) {
+  item.statusEl.textContent = "Entrega: " +
+    (nomesStatusEntregaCliente[status] || status || "Aguardando atualização");
+}
+
+if (item.freteEl && dados.valorFrete != null &&
+    Number.isFinite(Number(dados.valorFrete))) {
+  item.freteEl.textContent = "Frete: " + money(Number(dados.valorFrete));
+}
     const gps = dados.rastreamento;
 
     if (
