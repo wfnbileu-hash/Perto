@@ -3386,6 +3386,7 @@ const functions=getFunctions(app, "southamerica-east1");
 const solicitarEntregaMarketplaceFn=httpsCallable(functions, "solicitarEntregaMarketplace");
 const calcularFreteMarketplaceFn=httpsCallable(functions, "calcularFreteMarketplace");
 const consultarEntregaMarketplaceFn=httpsCallable(functions, "consultarEntregaMarketplace");
+const consultarRastreamentoFreteFn=httpsCallable(functions, "consultarRastreamentoFrete");
 const calcularEstimativaFreteGoFn=httpsCallable(functions, "calcularEstimativaFreteGo");
 const criarSolicitacaoFreteGoFn=httpsCallable(functions, "criarSolicitacaoFreteGo");
 let storage=null,storageRef=null,uploadBytes=null,getDownloadURL=null;
@@ -9652,7 +9653,9 @@ painelFretes.innerHTML = `
             botaoAtualizarRastreamento.disabled = true;
             botaoAtualizarRastreamento.textContent = "Atualizando...";
             try {
-              const respostaStatus = await consultarEntregaMarketplaceFn({ pedidoId: String(idRastreamento) });
+             const respostaStatus = await consultarRastreamentoFreteFn({
+  freteId: String(idRastreamento)
+});
               const entrega = respostaStatus.data || {};
               const statusAtual = String(entrega.statusEntrega || entrega.status || "").toLowerCase();
               const nomes = { criando_entrega: "Preparando solicitação", disponivel: "Procurando motorista", aceito: corrida ? "Motorista aceitou a corrida" : "Entregador aceitou o frete", em_rota: "Veículo a caminho da coleta", em_andamento: "Serviço em andamento", coletado: "Item coletado; a caminho do destino", concluido: "Serviço concluído", concluida: "Serviço concluído", entregue: "Entrega concluída", cancelado: "Solicitação cancelada", cancelada: "Solicitação cancelada", erro: "Não foi possível criar a solicitação" };
@@ -9686,8 +9689,26 @@ painelFretes.innerHTML = `
               });
 
               const localizacao = entrega.localizacao || entrega.coordenadas || entrega.posicao || entrega.localizacaoAtual || entrega.motorista?.localizacao || entrega.motorista?.posicao || entrega.veiculo?.localizacao || entrega.location || {};
-              const latitude = Number(entrega.latitude ?? entrega.lat ?? entrega.motorista?.latitude ?? entrega.veiculo?.latitude ?? localizacao.latitude ?? localizacao.lat ?? localizacao.coordinates?.[1]);
-              const longitude = Number(entrega.longitude ?? entrega.lng ?? entrega.motorista?.longitude ?? entrega.veiculo?.longitude ?? localizacao.longitude ?? localizacao.lng ?? localizacao.coordinates?.[0]);
+              const latitude = Number(
+  entrega.rastreamento?.latitude ??
+  entrega.latitude ??
+  entrega.lat ??
+  entrega.motorista?.latitude ??
+  entrega.veiculo?.latitude ??
+  localizacao.latitude ??
+  localizacao.lat ??
+  localizacao.coordinates?.[1]
+);
+              const longitude = Number(
+  entrega.rastreamento?.longitude ??
+  entrega.longitude ??
+  entrega.lng ??
+  entrega.motorista?.longitude ??
+  entrega.veiculo?.longitude ??
+  localizacao.longitude ??
+  localizacao.lng ??
+  localizacao.coordinates?.[0]
+);
               if (Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
                 avisoGPS.textContent = "Posição mais recente informada pelo FreteGo" + (entrega.atualizadoEm ? ": " + String(entrega.atualizadoEm) : ". O ícone acompanha as novas coordenadas recebidas.");
                 let mapa = mapaRastreamento.querySelector(".perto-live-map");
