@@ -8940,10 +8940,6 @@ $("myOrdersBtn").onclick = async () => {
       atualizarMapaCompra(item);
     }
   }, 5000);
-  if (myOrdersRefreshTimer) clearInterval(myOrdersRefreshTimer);
-  myOrdersRefreshTimer = setInterval(() => {
-    if ($("myOrdersPage")?.classList.contains("active")) carregarMinhasCompras(true);
-  }, 45000);
 };
 $("refreshMyOrdersBtn").onclick = () => carregarMinhasCompras();
 
