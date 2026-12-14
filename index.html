@@ -5524,6 +5524,7 @@ function showInternalPage(id,scroll=true){
     console.warn("Página não encontrada:",id);
     return;
   }
+  if (id !== "myOrdersPage") pararRastreamentoCompras();
   document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
   $(id)?.classList.add("active");
 
