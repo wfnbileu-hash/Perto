@@ -8637,8 +8637,9 @@ function pararRastreamentoCompras() {
 }
 
 function carregarLeafletCompras() {
-  if (window.L) return Promise.resolve(window.L);
-  if (window.__pertoLeafletPromise) return window.__pertoLeafletPromise;
+  if (window.L) return Promise.resolve(window.L);return window.__pertoLeafletPromise;
+}
+  if (window.__pertoLeafletPromise) 
 
   window.__pertoLeafletPromise = new Promise((resolve, reject) => {
     const css = document.createElement("link");
@@ -8655,6 +8656,7 @@ function carregarLeafletCompras() {
 
   return window.__pertoLeafletPromise;
 }
+async function consultarStatusFreteCliente(pedido, statusEntregaEl, freteEl, botao) {
 
 async function consultarStatusFreteCliente(pedido, statusEntregaEl, freteEl, botao) {
   if (!pedido.freteGoId) {
