@@ -9781,10 +9781,12 @@ painelFretes.innerHTML = `
           document.body.appendChild(tela);
 
           let timerRastreamento = null;
+          let consultaRastreamentoEmAndamento = false;
           const fecharRastreamento = () => {
             if (timerRastreamento) clearInterval(timerRastreamento);
             if (mapaRastreamento._animationFrame) cancelAnimationFrame(mapaRastreamento._animationFrame);
-            tela.remove(); };
+            tela.remove();
+          };
           voltarRastreamento.addEventListener("click", fecharRastreamento);
           botaoAtualizarRastreamento.addEventListener("click", () => atualizarRastreamento());
 
@@ -9798,13 +9800,11 @@ painelFretes.innerHTML = `
               avisoGPS.textContent = "O acompanhamento de localização depende do identificador e dos dados de rastreamento fornecidos pelo FreteGo.";
               return;
             }
+            if (consultaRastreamentoEmAndamento) return;
+            consultaRastreamentoEmAndamento = true;
             botaoAtualizarRastreamento.disabled = true;
             botaoAtualizarRastreamento.textContent = "Atualizando...";
-            try {
-             const respostaStatus = await consultarRastreamentoFreteFn({
-  freteId: String(idRastreamento)
-});
-              const entrega = respostaStatus.data || {};
+            try { const respostaStatus = await consultarRastreamentoFreteFn({ freteId: String(idRastreamento) }); const entrega = respostaStatus.data || {};
               const statusAtual = String(entrega.statusEntrega || entrega.status || "").toLowerCase();
               const nomes = { criando_entrega: "Preparando solicitação", disponivel: "Procurando motorista", aceito: corrida ? "Motorista aceitou a corrida" : "Entregador aceitou o frete", em_rota: "Veículo a caminho da coleta", em_andamento: "Serviço em andamento", coletado: "Item coletado; a caminho do destino", concluido: "Serviço concluído", concluida: "Serviço concluído", entregue: "Entrega concluída", cancelado: "Solicitação cancelada", cancelada: "Solicitação cancelada", erro: "Não foi possível criar a solicitação" };
               statusRastreamento.textContent = nomes[statusAtual] || statusAtual || "Aguardando atualização do FreteGo";
@@ -9882,30 +9882,10 @@ painelFretes.innerHTML = `
                 clearInterval(timerRastreamento);
                 timerRastreamento = null;
             }
-            } catch (erroStatus) { console.warn("Falha ao atualizar acompanhamento FreteGo:", erroStatus); statusRastreamento.textContent = "Não foi possível atualizar agora."; detalhesRastreamento.textContent = erroStatus?.message || "Verifique sua conexão e tente novamente."; } finally { if (tela.isConnected) { botaoAtualizarRastreamento.disabled = false; botaoAtualizarRastreamento.textContent = "🔄 Atualizar acompanhamento"; } } };
+            } catch (erroStatus) { console.error("Falha ao atualizar acompanhamento FreteGo:", { code: erroStatus?.code || "desconhecido", message: erroStatus?.message || "Sem mensagem detalhada do servidor.", details: erroStatus?.details || null }); const codigoErro = String(erroStatus?.code || "").replace(/^functions\//, ""); statusRastreamento.textContent = codigoErro === "internal" ? "O servidor não conseguiu consultar o rastreamento no FreteGo. Tente novamente em instantes." : "Não foi possível atualizar agora."; detalhesRastreamento.textContent = codigoErro === "internal" ? "A solicitação pode continuar ativa, mas a consulta está temporariamente indisponível. Se persistir, verifique os registros da função consultarRastreamentoFrete no Firebase." : (erroStatus?.message || "Verifique sua conexão e tente novamente."); } finally { consultaRastreamentoEmAndamento = false; if (tela.isConnected) { botaoAtualizarRastreamento.disabled = false; botaoAtualizarRastreamento.textContent = "🔄 Atualizar acompanhamento"; } } };
           atualizarRastreamento();
           if (idRastreamento) timerRastreamento = setInterval(atualizarRastreamento, 5000);
-        });
-
-        botaoConfirmar.textContent = "Solicitação enviada";
-
-        formulario.querySelectorAll("input, select").forEach((campo) => {
-          campo.disabled = true;
-        });
-        botaoEstimar.disabled = true;
-
-      } catch (erro) {
-        console.error("Erro ao criar solicitação FreteGo:", erro);
-        mensagem.textContent =
-          erro.message ||
-          "Não foi possível enviar. Você pode tentar novamente.";
-
-        botaoConfirmar.disabled = false;
-        botaoConfirmar.textContent = "Tentar novamente";
-      } finally {
-        enviando = false;
-      }
-    });
+        }); botaoConfirmar.textContent = "Solicitação enviada"; formulario.querySelectorAll("input, select").forEach((campo) => { campo.disabled = true; }); botaoEstimar.disabled = true; } catch (erro) { console.error("Erro ao criar solicitação FreteGo:", erro); mensagem.textContent = erro.message || "Não foi possível enviar. Você pode tentar novamente."; botaoConfirmar.disabled = false; botaoConfirmar.textContent = "Tentar novamente"; } finally { enviando = false; } });
   };
 
   const voltar = (painel) => {
