@@ -8671,11 +8671,12 @@ function carregarLeafletCompras() {
   return window.__pertoLeafletPromise;
 }
 async function atualizarMapaCompra(item) {
-  if (!item?.pedido?.freteGoId || !item.mapaEl) return;
+  const idFrete = item?.pedido?.freteGoId || item?.pedido?.driverOrderId || item?.pedido?.freteId || item?.pedido?.entregaId || "";
+  if (!idFrete || !item?.mapaEl) return;
 
   try {
     const resposta = await consultarEntregaMarketplaceFn({
-      pedidoId: item.pedido.freteGoId
+      pedidoId: String(idFrete)
     });
     const dados = resposta.data || {};
     const status = String(dados.statusEntrega || dados.status || "").toLowerCase();
@@ -8695,14 +8696,37 @@ if (item.freteEl && dados.valorFrete != null &&
     Number.isFinite(Number(dados.valorFrete))) {
   item.freteEl.textContent = "Frete: " + money(Number(dados.valorFrete));
 }
-    const gps = dados.rastreamento;
-    const idadeGpsMs = Date.now() - Number(gps?.atualizadoEmMs);
+    const respostaRastreamento = await consultarRastreamentoFreteFn({
+      freteId: String(idFrete),
+      driverOrderId: String(item.pedido.driverOrderId || idFrete)
+    });
+    const retornoRastreamento = respostaRastreamento.data || {};
+    const gpsBruto = [
+      dados.rastreamento,
+      retornoRastreamento.rastreamento,
+      retornoRastreamento.gps,
+      retornoRastreamento.localizacao,
+      retornoRastreamento.coordenadas,
+      retornoRastreamento.posicao,
+      retornoRastreamento.entrega?.rastreamento,
+      retornoRastreamento.frete?.rastreamento
+    ].find(posicao => posicao && (
+      posicao.latitude != null || posicao.lat != null || posicao.coords || posicao.coordinates
+    )) || retornoRastreamento;
+    const timestampGps = gpsBruto.atualizadoEmMs ?? gpsBruto.timestampMs ??
+      gpsBruto.updatedAt?.toMillis?.() ??
+      (gpsBruto.atualizadoEm ? new Date(gpsBruto.atualizadoEm).getTime() : null);
+    const gps = {
+      latitude: gpsBruto.latitude ?? gpsBruto.lat ?? gpsBruto.coords?.latitude ?? gpsBruto.coordinates?.[1],
+      longitude: gpsBruto.longitude ?? gpsBruto.lng ?? gpsBruto.coords?.longitude ?? gpsBruto.coordinates?.[0],
+      atualizadoEmMs: timestampGps
+    };
+    const idadeGpsMs = Number.isFinite(Number(gps?.atualizadoEmMs)) ? Date.now() - Number(gps.atualizadoEmMs) : 0;
 
 if (
   !gps ||
   !Number.isFinite(Number(gps.latitude)) ||
   !Number.isFinite(Number(gps.longitude)) ||
-  !Number.isFinite(Number(gps.atualizadoEmMs)) ||
   idadeGpsMs < -30000 ||
   idadeGpsMs > 120000
 ) {
@@ -8745,7 +8769,8 @@ if (
 }
 
 async function consultarStatusFreteCliente(pedido, statusEntregaEl, freteEl, botao) {
-  if (!pedido.freteGoId) {
+  const idFrete = pedido?.freteGoId || pedido?.driverOrderId || pedido?.freteId || pedido?.entregaId || "";
+  if (!idFrete) {
     statusEntregaEl.textContent = pedido.status === "aguardando_confirmacao"
       ? "A entrega será liberada depois que a loja confirmar o pedido."
       : "Aguardando o identificador da entrega do FreteGo.";
@@ -8753,7 +8778,7 @@ async function consultarStatusFreteCliente(pedido, statusEntregaEl, freteEl, bot
   }
   if (botao) { botao.disabled = true; botao.textContent = "Consultando..."; }
   try {
-    const resposta = await consultarEntregaMarketplaceFn({ pedidoId: pedido.freteGoId });
+    const resposta = await consultarEntregaMarketplaceFn({ pedidoId: String(idFrete) });
     const dados = resposta.data || {};
     const status = dados.statusEntrega || dados.status || "";
     statusEntregaEl.textContent = "Entrega: " + (nomesStatusEntregaCliente[status] || status || "Aguardando atualização");
