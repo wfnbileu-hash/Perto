@@ -5538,6 +5538,7 @@ function showInternalPage(id,scroll=true){
     return;
   }
   if (id !== "myOrdersPage") pararRastreamentoCompras();
+  if (id === "servicesPage") window.atualizarListaRastreamentosTransporte?.();
   document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
   $(id)?.classList.add("active");
 
@@ -8930,9 +8931,11 @@ async function carregarMinhasCompras(silencioso = false) {
 
 
 
-if (pedido.freteGoId) {
+{ // O botão permanece no pedido mesmo se a entrega ainda não tiver retornado um ID.
+  const idFreteRastreamento = pedido.freteGoId || pedido.driverOrderId || pedido.freteId || pedido.entregaId || "";
+  if (idFreteRastreamento) pedido.freteGoId = String(idFreteRastreamento);
   const infoMapa = document.createElement("p");
-  infoMapa.textContent = "Carregando localização do entregador...";
+  infoMapa.textContent = idFreteRastreamento ? "Carregando localização do entregador..." : "Aguardando o vínculo de rastreamento do FreteGo.";
   const mapaEl = document.createElement("div");
   mapaEl.style.cssText = "width:100%;height:220px;border-radius:12px;overflow:hidden;background:#e5e7eb";
   const acompanhar = document.createElement("button");
@@ -8945,25 +8948,23 @@ if (pedido.freteGoId) {
     mapaEl.scrollIntoView({ behavior: "smooth", block: "center" });
     mapaEl.setAttribute("tabindex", "-1");
     mapaEl.focus({ preventScroll: true });
+    if (itemMapa.pedido.freteGoId) atualizarMapaCompra(itemMapa);
+    else infoMapa.textContent = "O pedido foi salvo, mas o FreteGo ainda não vinculou o ID de rastreamento. Tente atualizar os pedidos ou contate a loja.";
   };
   card.appendChild(acompanhar);
   card.append(infoMapa, mapaEl);
 
-
-  
   const itemMapa = {
-  pedido,
-  infoEl: infoMapa,
-  mapaEl,
-  mapa: null,
-  marcador: null,
-  statusEl: statusEntrega,
-  freteEl: frete,
-  botao: atualizar,
-  acompanharEl: acompanhar
-
-};
-  
+    pedido,
+    infoEl: infoMapa,
+    mapaEl,
+    mapa: null,
+    marcador: null,
+    statusEl: statusEntrega,
+    freteEl: frete,
+    botao: atualizar,
+    acompanharEl: acompanhar
+  };
   mapasRastreamentoCompras.set(pedido.id, itemMapa);
   atualizarMapaCompra(itemMapa);
   consultarStatusFreteCliente(pedido, statusEntrega, frete, null);
@@ -9267,6 +9268,10 @@ if (servicesPage && ! $("servicesMenu")) {
   menu.style.cssText =
     "display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px";
 
+  let listaRastreamentosAtivos = document.createElement("section");
+  listaRastreamentosAtivos.style.cssText = "margin-top:16px";
+  listaRastreamentosAtivos.hidden = true;
+
   const criarOpcao = (icone, titulo, descricao, acao) => {
     const botao = document.createElement("button");
     botao.type = "button";
@@ -9443,6 +9448,190 @@ painelFretes.innerHTML = `
 `;
 
 
+
+
+  const chaveRastreamentosAtivos = () => currentUser?.uid ? `perto_transportes_ativos_${currentUser.uid}` : "";
+  const lerRastreamentosAtivos = () => {
+    const chave = chaveRastreamentosAtivos();
+    if (!chave) return [];
+    try {
+      const lista = JSON.parse(localStorage.getItem(chave) || "[]");
+      return Array.isArray(lista) ? lista : [];
+    } catch (erro) {
+      console.warn("Não foi possível ler os acompanhamentos de transporte:", erro);
+      return [];
+    }
+  };
+  const salvarRastreamentosAtivos = lista => {
+    const chave = chaveRastreamentosAtivos();
+    if (!chave) return;
+    try {
+      localStorage.setItem(chave, JSON.stringify(lista));
+    } catch (erro) {
+      console.warn("Não foi possível salvar os acompanhamentos de transporte:", erro);
+    }
+  };
+  const renderizarRastreamentosAtivos = () => {
+    if (!listaRastreamentosAtivos) return;
+    listaRastreamentosAtivos.replaceChildren();
+    const registros = lerRastreamentosAtivos();
+    listaRastreamentosAtivos.hidden = registros.length === 0;
+    if (!registros.length) return;
+    const tituloAtivos = document.createElement("h3");
+    tituloAtivos.textContent = "Acompanhamentos ativos";
+    tituloAtivos.style.cssText = "font-size:18px;margin:0 0 10px";
+    listaRastreamentosAtivos.appendChild(tituloAtivos);
+    registros.forEach(registro => {
+      const item = document.createElement("div");
+      item.className = "serviceCard";
+      item.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;padding:12px";
+      const resumo = document.createElement("span");
+      resumo.textContent = `${registro.tipo === "corrida" ? "🚗 Corrida urbana" : "🚚 Frete"}${registro.destino ? ` · ${registro.destino}` : ""}`;
+      const acompanhar = document.createElement("button");
+      acompanhar.type = "button";
+      acompanhar.className = "btn btnPrimary";
+      acompanhar.textContent = registro.tipo === "corrida" ? "Acompanhar motorista" : "Acompanhar frete";
+      acompanhar.addEventListener("click", () => abrirAcompanhamentoTransporte(registro));
+      item.append(resumo, acompanhar);
+      listaRastreamentosAtivos.appendChild(item);
+    });
+  };
+  window.atualizarListaRastreamentosTransporte = renderizarRastreamentosAtivos;
+
+  const abrirAcompanhamentoTransporte = registro => {
+    const idRastreamento = String(registro?.freteGoId || registro?.driverOrderId || "");
+    if (!idRastreamento) {
+      toast("O FreteGo ainda não retornou o código necessário para acompanhar esta solicitação.");
+      return;
+    }
+    const corrida = registro.tipo === "corrida";
+    let driverOrderId = String(registro.driverOrderId || "");
+    const tela = document.createElement("section");
+    tela.setAttribute("role", "dialog");
+    tela.setAttribute("aria-modal", "true");
+    tela.setAttribute("aria-label", corrida ? "Acompanhamento da corrida" : "Acompanhamento do frete");
+    tela.style.cssText = "position:fixed;inset:0;z-index:10000;background:#f4f6f8;overflow-y:auto;padding:18px 16px 30px";
+    const conteudo = document.createElement("div");
+    conteudo.style.cssText = "max-width:700px;margin:0 auto";
+    const fechar = document.createElement("button");
+    fechar.type = "button";
+    fechar.className = "btn";
+    fechar.textContent = "← Voltar";
+    fechar.style.cssText = "background:#e5e7eb;margin-bottom:16px";
+    const titulo = document.createElement("h2");
+    titulo.textContent = corrida ? "Acompanhe seu motorista" : "Acompanhe seu frete";
+    titulo.style.cssText = "font-size:25px;margin-bottom:6px";
+    const statusEl = document.createElement("p");
+    statusEl.setAttribute("aria-live", "polite");
+    statusEl.style.cssText = "font-size:17px;font-weight:800;color:#0f766e;margin:12px 0";
+    statusEl.textContent = "Consultando solicitação...";
+    const detalhesEl = document.createElement("p");
+    detalhesEl.style.cssText = "font-size:13px;line-height:1.65;color:#334155;white-space:pre-line";
+    const mapaEl = document.createElement("div");
+    mapaEl.style.cssText = "height:300px;margin-top:12px;border-radius:14px;background:#e2e8f0;overflow:hidden;display:grid;place-content:center;text-align:center;padding:20px;color:#475569";
+    mapaEl.textContent = "📍 Aguardando a localização GPS do motorista...";
+    const aviso = document.createElement("p");
+    aviso.style.cssText = "font-size:12px;color:#64748b;line-height:1.5;margin-top:12px";
+    const atualizar = document.createElement("button");
+    atualizar.type = "button";
+    atualizar.className = "btn btnPrimary";
+    atualizar.textContent = "🔄 Atualizar acompanhamento";
+    atualizar.style.cssText = "width:100%;margin-top:10px";
+    conteudo.append(fechar, titulo, statusEl, detalhesEl, mapaEl, aviso, atualizar);
+    tela.appendChild(conteudo);
+    document.body.appendChild(tela);
+    let timer = null;
+    let emConsulta = false;
+    let finalizado = false;
+    let mapa = null;
+    let marcador = null;
+    let frame = null;
+    const encerrar = () => {
+      if (timer) clearInterval(timer);
+      if (frame) cancelAnimationFrame(frame);
+      if (mapa) mapa.remove();
+      tela.remove();
+    };
+    fechar.addEventListener("click", encerrar);
+    const atualizarPosicao = async () => {
+      if (emConsulta || !tela.isConnected) return;
+      emConsulta = true;
+      atualizar.disabled = true;
+      atualizar.textContent = "Atualizando...";
+      try {
+        const resposta = await consultarRastreamentoFreteFn({ freteId: idRastreamento, driverOrderId: driverOrderId || idRastreamento });
+        const retorno = resposta.data || {};
+        const entrega = retorno.entrega || retorno.frete || retorno.dados || retorno.order || retorno;
+        driverOrderId = String(entrega.driverOrderId || entrega.driver_order_id || entrega.order?.driverOrderId || driverOrderId || "");
+        const status = String(entrega.statusEntrega || entrega.status || "").trim().toLowerCase();
+        const nomes = { criando_entrega: "Preparando solicitação", disponivel: "Procurando motorista", aceito: corrida ? "Motorista aceitou a corrida" : "Entregador aceitou o frete", em_rota: "Veículo a caminho da coleta", em_andamento: "Serviço em andamento", coletado: "Item coletado; a caminho do destino", entregue: "Entrega concluída", concluido: "Serviço concluído", concluida: "Serviço concluído", finalizado: "Serviço finalizado", finalizada: "Serviço finalizado", cancelado: "Solicitação cancelada", cancelada: "Solicitação cancelada", erro: "Não foi possível criar a solicitação" };
+        statusEl.textContent = nomes[status] || status || "Aguardando atualização do FreteGo";
+        const motorista = entrega.motoristaNome || entrega.motorista?.nome || entrega.entregadorNome || entrega.driver?.name || "";
+        const veiculo = typeof entrega.veiculo === "string" ? entrega.veiculo : entrega.veiculo?.tipo || entrega.tipoVeiculo || registro.veiculo || "";
+        detalhesEl.textContent = [motorista && `Motorista/entregador: ${motorista}`, veiculo && `Veículo: ${veiculo}`, registro.origem && `Origem: ${registro.origem}${registro.cidadeOrigem ? ` · ${registro.cidadeOrigem}` : ""}`, registro.destino && `Destino: ${registro.destino}${registro.cidadeDestino ? ` · ${registro.cidadeDestino}` : ""}`].filter(Boolean).join("\n");
+        const gps = entrega.rastreamento || entrega.gps || entrega.localizacao || entrega.coordenadas || entrega.posicao || entrega.localizacaoAtual || entrega.motorista?.rastreamento || entrega.motorista?.gps || entrega.motorista?.localizacao || entrega.motorista?.posicao || entrega.veiculo?.localizacao || entrega.location || {};
+        const latValor = entrega.latitude ?? entrega.lat ?? entrega.motorista?.latitude ?? entrega.veiculo?.latitude ?? gps.latitude ?? gps.lat ?? gps.coordinates?.[1] ?? gps.coords?.latitude;
+        const lngValor = entrega.longitude ?? entrega.lng ?? entrega.motorista?.longitude ?? entrega.veiculo?.longitude ?? gps.longitude ?? gps.lng ?? gps.coordinates?.[0] ?? gps.coords?.longitude;
+        const latitude = latValor == null ? NaN : Number(latValor);
+        const longitude = lngValor == null ? NaN : Number(lngValor);
+        if (Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
+          aviso.textContent = "Posição mais recente informada pelo FreteGo" + (gps.atualizadoEm || entrega.atualizadoEm ? `: ${String(gps.atualizadoEm || entrega.atualizadoEm)}` : ". O ícone acompanha as coordenadas recebidas.");
+          const L = await carregarLeafletCompras();
+          if (!tela.isConnected) return;
+          if (!mapa) {
+            mapaEl.replaceChildren();
+            mapaEl.style.cssText = "height:300px;margin-top:12px;border-radius:14px;background:#e2e8f0;overflow:hidden";
+            mapa = L.map(mapaEl).setView([latitude, longitude], 16);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mapa);
+            const icone = L.divIcon({ className: "", html: `<span style="display:grid;place-items:center;width:42px;height:42px;border:3px solid white;border-radius:50%;background:#0f766e;box-shadow:0 2px 10px #0005;font-size:23px">${corrida ? "🚗" : "🚚"}</span>`, iconSize: [42, 42], iconAnchor: [21, 21] });
+            marcador = L.marker([latitude, longitude], { icon: icone }).addTo(mapa);
+            setTimeout(() => mapa?.invalidateSize(), 100);
+          } else {
+            if (frame) cancelAnimationFrame(frame);
+            const inicio = marcador.getLatLng();
+            const inicioAnimacao = performance.now();
+            const animar = agora => {
+              const progresso = Math.min((agora - inicioAnimacao) / 4500, 1);
+              marcador.setLatLng([inicio.lat + (latitude - inicio.lat) * progresso, inicio.lng + (longitude - inicio.lng) * progresso]);
+              if (progresso < 1 && tela.isConnected) frame = requestAnimationFrame(animar);
+              else frame = null;
+            };
+            frame = requestAnimationFrame(animar);
+            mapa.panTo([latitude, longitude], { animate: true, duration: 1 });
+          }
+        } else {
+          aviso.textContent = "O FreteGo ainda não retornou coordenadas GPS. O mapa aparecerá quando a localização do motorista estiver disponível.";
+          mapaEl.textContent = driverOrderId ? "📍 Motorista aceitou. Aguardando a primeira posição GPS..." : "📍 Aguardando o aceite do motorista e a primeira posição GPS...";
+        }
+        if (driverOrderId && driverOrderId !== registro.driverOrderId) {
+          registro.driverOrderId = driverOrderId;
+          salvarRastreamentosAtivos(lerRastreamentosAtivos().map(item => item.chave === registro.chave ? { ...item, driverOrderId } : item));
+        }
+        if (["entregue", "concluido", "concluida", "finalizado", "finalizada", "cancelado", "cancelada", "erro"].includes(status)) {
+          finalizado = true;
+          salvarRastreamentosAtivos(lerRastreamentosAtivos().filter(item => item.chave !== registro.chave));
+          renderizarRastreamentosAtivos();
+          if (timer) clearInterval(timer);
+          timer = null;
+          atualizar.textContent = "Acompanhamento finalizado";
+          atualizar.disabled = true;
+        }
+      } catch (erro) {
+        console.error("Falha ao atualizar acompanhamento FreteGo:", { code: erro?.code || "desconhecido", message: erro?.message || "Sem mensagem detalhada", details: erro?.details || null });
+        statusEl.textContent = "Não foi possível atualizar agora.";
+        aviso.textContent = erro?.code === "functions/internal" ? "A consulta ao FreteGo falhou no servidor. Tente novamente em instantes." : (erro?.message || "Verifique sua conexão e tente novamente.");
+      } finally {
+        emConsulta = false;
+        if (tela.isConnected && !finalizado) {
+          atualizar.disabled = false;
+          atualizar.textContent = "🔄 Atualizar acompanhamento";
+        }
+      }
+    };
+    atualizar.addEventListener("click", atualizarPosicao);
+    atualizarPosicao();
+    timer = setInterval(atualizarPosicao, 5000);
+  };
 
   const montarPainelFreteGo = (painel, tipo) => {
     const corrida = tipo === "corrida";
@@ -9756,7 +9945,45 @@ painelFretes.innerHTML = `
           codigo.title = String(dados.freteGoId);
           mensagem.appendChild(codigo);
         }
-        let idRastreamento = dados.freteGoId || dados.freteId || dados.pedidoId || dados.entregaId || dados.driverOrderId || ""; let driverOrderId = dados.driverOrderId || ""; const botaoAcompanhar = document.createElement("button"); botaoAcompanhar.type = "button"; botaoAcompanhar.className = "btn btnPrimary serviceTransportButton"; botaoAcompanhar.textContent = corrida ? "📍 Acompanhe seu motorista" : "📍 Acompanhe seu frete"; botaoAcompanhar.style.cssText = "width:100%;margin-top:10px"; mensagem.appendChild(botaoAcompanhar); botaoAcompanhar.addEventListener("click", () => { const tela = document.createElement("section"); tela.setAttribute("role", "dialog"); tela.setAttribute("aria-modal", "true"); tela.setAttribute("aria-label", corrida ? "Acompanhamento da corrida" : "Acompanhamento do frete"); tela.style.cssText = "position:fixed;inset:0;z-index:10000;background:#f4f6f8;overflow-y:auto;padding:18px 16px 30px"; const conteudo = document.createElement("div"); conteudo.style.cssText = "max-width:700px;margin:0 auto"; const fechar = document.createElement("button"); fechar.type = "button"; fechar.className = "btn"; fechar.textContent = "← Voltar ao pedido"; fechar.style.cssText = "background:#e5e7eb;margin-bottom:16px"; const titulo = document.createElement("h2"); titulo.textContent = corrida ? "Acompanhe seu motorista" : "Acompanhe seu frete"; titulo.style.cssText = "font-size:25px;margin-bottom:6px"; const statusEl = document.createElement("p"); statusEl.setAttribute("aria-live", "polite"); statusEl.style.cssText = "font-size:17px;font-weight:800;color:#0f766e;margin:12px 0"; statusEl.textContent = "Carregando acompanhamento..."; const dadosEl = document.createElement("p"); dadosEl.style.cssText = "font-size:13px;line-height:1.65;color:#334155;white-space:pre-line"; const mapaEl = document.createElement("div"); mapaEl.style.cssText = "height:300px;margin-top:12px;border-radius:14px;background:#e2e8f0;overflow:hidden;display:grid;place-content:center;text-align:center;padding:20px;color:#475569"; mapaEl.textContent = "📍 Aguardando localização GPS do motorista..."; const aviso = document.createElement("p"); aviso.style.cssText = "font-size:12px;color:#64748b;line-height:1.5;margin-top:12px"; aviso.textContent = "A localização aparecerá quando o FreteGo disponibilizar as coordenadas do motorista."; const atualizarBtn = document.createElement("button"); atualizarBtn.type = "button"; atualizarBtn.className = "btn btnPrimary"; atualizarBtn.textContent = "🔄 Atualizar acompanhamento"; atualizarBtn.style.width = "100%"; conteudo.append(fechar,titulo,statusEl,dadosEl,mapaEl,aviso,atualizarBtn); tela.appendChild(conteudo); document.body.appendChild(tela); let timer = null, emConsulta = false, leafletMap = null, marcador = null, frame = null; const encerrar = () => { if(timer) clearInterval(timer); if(frame) cancelAnimationFrame(frame); if(leafletMap) leafletMap.remove(); tela.remove(); }; fechar.addEventListener("click",encerrar); const atualizar = async () => { if(!idRastreamento || emConsulta || !tela.isConnected) return; emConsulta = true; atualizarBtn.disabled = true; atualizarBtn.textContent = "Atualizando..."; try { const respostaGps = await consultarRastreamentoFreteFn({freteId:String(idRastreamento),driverOrderId:String(driverOrderId || idRastreamento)}); const retorno = respostaGps.data || {}; const frete = retorno.entrega || retorno.frete || retorno.dados || retorno.order || retorno; driverOrderId = frete.driverOrderId || frete.driver_order_id || frete.order?.driverOrderId || driverOrderId; const estado = String(frete.statusEntrega || frete.status || "").toLowerCase(); const nomes = {criando_entrega:"Preparando solicitação",disponivel:"Procurando motorista",aceito:corrida?"Motorista aceitou a corrida":"Entregador aceitou o frete",em_rota:"Veículo a caminho da coleta",em_andamento:"Serviço em andamento",coletado:"Item coletado; a caminho do destino",concluido:"Serviço concluído",concluida:"Serviço concluído",entregue:"Entrega concluída",cancelado:"Solicitação cancelada",cancelada:"Solicitação cancelada",erro:"Não foi possível criar a solicitação"}; statusEl.textContent = nomes[estado] || estado || "Aguardando atualização do FreteGo"; const motorista = frete.motoristaNome || frete.motorista?.nome || frete.entregadorNome || frete.driver?.name || ""; const veiculo = typeof frete.veiculo === "string" ? frete.veiculo : frete.veiculo?.tipo || frete.tipoVeiculo || dadosEstimados.veiculo || ""; dadosEl.textContent = [motorista ? "Motorista/entregador: " + motorista : "",veiculo ? "Veículo: " + veiculo : "","Origem: " + dadosEstimados.origem + " · " + dadosEstimados.cidadeOrigem,"Destino: " + dadosEstimados.destino + " · " + dadosEstimados.cidadeDestino].filter(Boolean).join("\n"); const gps = frete.rastreamento || frete.gps || frete.localizacao || frete.coordenadas || frete.posicao || frete.localizacaoAtual || frete.motorista?.rastreamento || frete.motorista?.gps || frete.motorista?.localizacao || frete.motorista?.posicao || frete.veiculo?.localizacao || frete.location || {}; const latValor = frete.latitude ?? frete.lat ?? frete.motorista?.latitude ?? frete.veiculo?.latitude ?? gps.latitude ?? gps.lat ?? gps.coordinates?.[1] ?? gps.coords?.latitude; const lngValor = frete.longitude ?? frete.lng ?? frete.motorista?.longitude ?? frete.veiculo?.longitude ?? gps.longitude ?? gps.lng ?? gps.coordinates?.[0] ?? gps.coords?.longitude; const lat = latValor == null ? NaN : Number(latValor), lng = lngValor == null ? NaN : Number(lngValor); if(Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat)<=90 && Math.abs(lng)<=180) { aviso.textContent = "Posição mais recente informada pelo FreteGo" + (gps.atualizadoEm || frete.atualizadoEm ? ": " + String(gps.atualizadoEm || frete.atualizadoEm) : ". O ícone acompanha as novas coordenadas recebidas."); const L = await carregarLeafletCompras(); if(!tela.isConnected) return; if(!leafletMap) { mapaEl.replaceChildren(); mapaEl.style.cssText = "height:300px;margin-top:12px;border-radius:14px;background:#e2e8f0;overflow:hidden"; leafletMap = L.map(mapaEl).setView([lat,lng],16); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(leafletMap); const icon = L.divIcon({className:"",html:'<span style="display:grid;place-items:center;width:42px;height:42px;border:3px solid white;border-radius:50%;background:#0f766e;box-shadow:0 2px 10px #0005;font-size:23px">'+(corrida?"🚗":"🚚")+"</span>",iconSize:[42,42],iconAnchor:[21,21]}); marcador = L.marker([lat,lng],{icon}).addTo(leafletMap); setTimeout(()=>leafletMap?.invalidateSize(),100); } else { if(frame) cancelAnimationFrame(frame); const inicio = marcador.getLatLng(), comeco = performance.now(), duracao = 4500; const mover = agora => {const t = Math.min((agora-comeco)/duracao,1); marcador.setLatLng([inicio.lat+(lat-inicio.lat)*t,inicio.lng+(lng-inicio.lng)*t]); if(t<1 && tela.isConnected) frame=requestAnimationFrame(mover); else frame=null;}; frame=requestAnimationFrame(mover); leafletMap.panTo([lat,lng],{animate:true,duration:1}); } } else { aviso.textContent = "O FreteGo ainda não retornou coordenadas GPS. O mapa aparecerá quando a posição do motorista estiver disponível."; mapaEl.textContent = driverOrderId ? "📍 Motorista aceitou. Aguardando a primeira posição GPS..." : "📍 Aguardando o aceite do motorista e a primeira posição GPS..."; } if(["entregue","concluido","concluida","cancelado","cancelada","erro"].includes(estado) && timer) {clearInterval(timer);timer=null;} } catch(erroGps) { console.error("Falha ao atualizar acompanhamento FreteGo:",{code:erroGps?.code || "desconhecido",message:erroGps?.message || "Sem mensagem detalhada",details:erroGps?.details || null}); statusEl.textContent = "Não foi possível atualizar agora."; aviso.textContent = erroGps?.code === "functions/internal" ? "A consulta de rastreamento falhou no servidor. Verifique se a função consultarRastreamentoFrete retorna os dados GPS associados ao driverOrderId." : (erroGps?.message || "Verifique sua conexão e tente novamente."); } finally { emConsulta=false; if(tela.isConnected) {atualizarBtn.disabled=false;atualizarBtn.textContent="🔄 Atualizar acompanhamento";} } }; atualizar(); timer=setInterval(atualizar,5000); }); botaoConfirmar.textContent = "Solicitação enviada"; formulario.querySelectorAll("input, select").forEach(campo => {campo.disabled=true;}); botaoEstimar.disabled=true; } catch(erro) { console.error("Erro ao criar solicitação FreteGo:",erro); mensagem.textContent=erro.message || "Não foi possível enviar. Você pode tentar novamente."; botaoConfirmar.disabled=false; botaoConfirmar.textContent="Tentar novamente"; } finally { enviando=false; } });
+        const idRastreamento = dados.freteGoId || dados.freteId || dados.pedidoId || dados.entregaId || dados.driverOrderId || "";
+        const driverOrderId = dados.driverOrderId || "";
+        const botaoAcompanhar = document.createElement("button");
+        botaoAcompanhar.type = "button";
+        botaoAcompanhar.className = "btn btnPrimary serviceTransportButton";
+        botaoAcompanhar.textContent = corrida ? "📍 Acompanhe seu motorista" : "📍 Acompanhe seu frete";
+        botaoAcompanhar.style.cssText = "width:100%;margin-top:10px";
+        mensagem.appendChild(botaoAcompanhar);
+
+        const registroRastreamento = {
+          chave: `${currentUser.uid}_${tipo}_${String(driverOrderId || idRastreamento || requestIdAtual)}`,
+          freteGoId: idRastreamento ? String(idRastreamento) : "",
+          driverOrderId: driverOrderId ? String(driverOrderId) : "",
+          tipo,
+          origem: dadosEstimados.origem,
+          cidadeOrigem: dadosEstimados.cidadeOrigem,
+          destino: dadosEstimados.destino,
+          cidadeDestino: dadosEstimados.cidadeDestino,
+          veiculo: dadosEstimados.veiculo || ""
+        };
+        if (idRastreamento || driverOrderId) {
+          const registrosAtivos = lerRastreamentosAtivos();
+          salvarRastreamentosAtivos([...registrosAtivos.filter(item => item.chave !== registroRastreamento.chave), registroRastreamento]);
+          renderizarRastreamentosAtivos();
+        }
+        botaoAcompanhar.addEventListener("click", () => abrirAcompanhamentoTransporte(registroRastreamento));
+
+        botaoConfirmar.textContent = "Solicitação enviada";
+        formulario.querySelectorAll("input, select").forEach(campo => { campo.disabled = true; });
+        botaoEstimar.disabled = true;
+      } catch (erro) {
+        console.error("Erro ao criar solicitação FreteGo:", erro);
+        mensagem.textContent = erro.message || "Não foi possível enviar. Você pode tentar novamente.";
+        botaoConfirmar.disabled = false;
+        botaoConfirmar.textContent = "Tentar novamente";
+      } finally {
+        enviando = false;
+      }
+    });
   }; const voltar = (painel) => { const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn"; btn.textContent = "← Voltar"; btn.style.marginBottom = "14px"; btn.addEventListener("click", () => { painel.style.display = "none"; menu.style.display = "grid"; }); painel.prepend(btn); }; const abrirPainel = (painel) => { menu.style.display = "none"; painel.style.display = "block"; painel.scrollIntoView({ behavior: "smooth", block: "start" }); };
   if (cardProfissional && cardBuscarProfissional &&
       painelProfissionais && cardPedidos && cardPublicarPedido) {
@@ -9801,6 +10028,7 @@ servicesPage.append(
   titulo,
   subtitulo,
   menu,
+  listaRastreamentosAtivos,
   painelProfissionais,
   painelPedidos,
   painelMeusPedidos,
