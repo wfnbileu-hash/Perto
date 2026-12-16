@@ -8677,11 +8677,18 @@ async function atualizarMapaCompra(item) {
       pedidoId: item.pedido.freteGoId
     });
     const dados = resposta.data || {};
-    const status = dados.statusEntrega || dados.status || "";
+    const status = String(dados.statusEntrega || dados.status || "").toLowerCase();
 if (item.statusEl) {
   item.statusEl.textContent = "Entrega: " +
     (nomesStatusEntregaCliente[status] || status || "Aguardando atualização");
 }
+if (item.acompanharEl) {
+  const entregaFinalizada = ["entregue", "concluido", "concluida", "cancelado", "cancelada", "erro"].includes(status);
+  item.acompanharEl.hidden = entregaFinalizada;
+  if (entregaFinalizada) item.acompanharEl.setAttribute("aria-hidden", "true");
+  else item.acompanharEl.removeAttribute("aria-hidden");
+}
+
 
 if (item.freteEl && dados.valorFrete != null &&
     Number.isFinite(Number(dados.valorFrete))) {
@@ -8917,14 +8924,32 @@ async function carregarMinhasCompras(silencioso = false) {
         atualizar.style.cssText = "width:100%;margin-top:10px;background:#ecfeff;color:#155e75";
         atualizar.textContent = "🔄 Atualizar entrega";
         atualizar.onclick = () => consultarStatusFreteCliente(pedido, statusEntrega, frete, atualizar);
-      card.append(destino, statusEntrega, frete, atualizar);
+        card.append(destino, statusEntrega, frete, atualizar);
+
+
+
+
 
 if (pedido.freteGoId) {
   const infoMapa = document.createElement("p");
   infoMapa.textContent = "Carregando localização do entregador...";
   const mapaEl = document.createElement("div");
   mapaEl.style.cssText = "width:100%;height:220px;border-radius:12px;overflow:hidden;background:#e5e7eb";
+  const acompanhar = document.createElement("button");
+  acompanhar.type = "button";
+  acompanhar.className = "btn btnPrimary";
+  acompanhar.style.cssText = "width:100%;margin:10px 0";
+  acompanhar.textContent = "📍 Acompanhar entrega";
+  acompanhar.setAttribute("aria-label", "Acompanhar a localização da entrega deste pedido");
+  acompanhar.onclick = () => {
+    mapaEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    mapaEl.setAttribute("tabindex", "-1");
+    mapaEl.focus({ preventScroll: true });
+  };
+  card.appendChild(acompanhar);
   card.append(infoMapa, mapaEl);
+
+
   
   const itemMapa = {
   pedido,
@@ -8934,7 +8959,9 @@ if (pedido.freteGoId) {
   marcador: null,
   statusEl: statusEntrega,
   freteEl: frete,
-  botao: atualizar
+  botao: atualizar,
+  acompanharEl: acompanhar
+
 };
   
   mapasRastreamentoCompras.set(pedido.id, itemMapa);
