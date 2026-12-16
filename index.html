@@ -8696,23 +8696,8 @@ if (item.freteEl && dados.valorFrete != null &&
     Number.isFinite(Number(dados.valorFrete))) {
   item.freteEl.textContent = "Frete: " + money(Number(dados.valorFrete));
 }
-    const respostaRastreamento = await consultarRastreamentoFreteFn({
-      freteId: String(idFrete),
-      driverOrderId: String(item.pedido.driverOrderId || idFrete)
-    });
-    const retornoRastreamento = respostaRastreamento.data || {};
-    const gpsBruto = [
-      dados.rastreamento,
-      retornoRastreamento.rastreamento,
-      retornoRastreamento.gps,
-      retornoRastreamento.localizacao,
-      retornoRastreamento.coordenadas,
-      retornoRastreamento.posicao,
-      retornoRastreamento.entrega?.rastreamento,
-      retornoRastreamento.frete?.rastreamento
-    ].find(posicao => posicao && (
-      posicao.latitude != null || posicao.lat != null || posicao.coords || posicao.coordinates
-    )) || retornoRastreamento;
+    let retornoRastreamento = {}; let erroRastreamento = null; try { const respostaRastreamento = await consultarRastreamentoFreteFn({ freteId: String(idFrete), driverOrderId: String(dados.driverOrderId || dados.entrega?.driverOrderId || item.pedido.driverOrderId || idFrete) }); retornoRastreamento = respostaRastreamento.data || {}; } catch (erro) { erroRastreamento = erro; console.warn("Consulta GPS do FreteGo falhou; mantendo dados de status da entrega:", erro); }
+    const gpsBruto = [dados.rastreamento, dados.gps, dados.localizacao, dados.coordenadas, retornoRastreamento.rastreamento, retornoRastreamento.gps, retornoRastreamento.localizacao, retornoRastreamento.coordenadas, retornoRastreamento.posicao, retornoRastreamento.entrega?.rastreamento, retornoRastreamento.frete?.rastreamento].find(posicao => posicao && (posicao.latitude != null || posicao.lat != null || posicao.coords || posicao.coordinates)) || retornoRastreamento;
     const timestampGps = gpsBruto.atualizadoEmMs ?? gpsBruto.timestampMs ??
       gpsBruto.updatedAt?.toMillis?.() ??
       (gpsBruto.atualizadoEm ? new Date(gpsBruto.atualizadoEm).getTime() : null);
@@ -8736,7 +8721,7 @@ if (
     item.marcador = null;
   }
   
-  item.infoEl.textContent = "Aguardando localização do entregador...";
+  item.infoEl.textContent = erroRastreamento ? "Status carregado, mas o serviço GPS do FreteGo está indisponível no momento." : "Aguardando localização do entregador...";
   return;
 }
 
